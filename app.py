@@ -106,10 +106,10 @@ def _sync_session_user() -> dict:
 
 def _page_bi() -> None:
     em_breve.render_placeholder(
-        "Business Intelligence (Dashboard)",
-        "Fase 7 (2ª VA)",
-        "Módulo analítico conectado exclusivamente aos dados gerados pelo ERP na 1ª VA: "
-        "KPIs financeiros, desempenho operacional das ordens de serviço e Curva ABC de estoque.",
+        "Dashboard BI",
+        "Indicadores gerenciais, desempenho financeiro, produtividade da oficina e giro de estoque.",
+        "O painel analítico interativo será habilitado nesta seção, consolidando diretamente os dados "
+        "operacionais e financeiros registrados na Oficina JM.",
     )
 
 
@@ -162,7 +162,7 @@ def _build_navigation(perfil: str) -> dict[str, list[st.Page]]:
     add(
         "Análise & Gestão",
         "dashboard_bi",
-        st.Page(_page_bi, title="Dashboard BI (2ª VA)", icon=":material/monitoring:", url_path="dashboard-bi"),
+        st.Page(_page_bi, title="Dashboard BI", icon=":material/monitoring:", url_path="dashboard-bi"),
     )
     add(
         "Análise & Gestão",

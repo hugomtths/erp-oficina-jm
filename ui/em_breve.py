@@ -1,12 +1,12 @@
-"""Telas placeholder para módulos programados na Fase 7 (2ª VA)."""
+"""Tela informativa limpa para módulos analíticos em preparação."""
 
 import streamlit as st
 
 from ui.components import render_header
 
 
-def render_placeholder(titulo: str, fase: str, descricao: str) -> None:
-    render_header(titulo, f"Previsto na {fase} do Plano de Ação.")
+def render_placeholder(titulo: str, subtitulo: str, descricao: str) -> None:
+    render_header(titulo, subtitulo)
     with st.container(border=True):
-        st.markdown("#### Módulo em preparação")
+        st.markdown("#### Painel em preparação")
         st.write(descricao)

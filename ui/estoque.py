@@ -15,7 +15,7 @@ def _tab_posicao() -> None:
     categorias = cadastro_repo.list_categorias_item(tipo="PECA")
 
     with st.container(border=True):
-        f1, f2, f3 = st.columns([2.4, 2, 1.4])
+        f1, f2, f3 = st.columns([2.5, 2, 1.5], vertical_alignment="bottom")
         busca = f1.text_input("Buscar peça (SKU, nome ou localização)", key="est_busca")
         cat_opcoes = {"Todas as categorias": None} | {c["nome"]: c["id"] for c in categorias}
         cat_sel = f2.selectbox("Categoria", list(cat_opcoes.keys()), key="est_cat")
@@ -82,12 +82,12 @@ def _tab_extrato() -> None:
     pecas = cadastro_repo.list_pecas(somente_ativos=False)
 
     with st.container(border=True):
-        f1, f2, f3, f4 = st.columns([2.5, 1.5, 1.2, 1.2])
+        f1, f2, f3, f4 = st.columns([2.5, 1.6, 1.2, 1.2], vertical_alignment="bottom")
         peca_opcoes = {"Todas as peças": None} | {f"{p['sku']} - {p['nome']}": p["id"] for p in pecas}
         peca_sel = f1.selectbox("Peça", list(peca_opcoes.keys()), key="ext_peca")
         tipo_sel = f2.selectbox("Tipo de Movimento", ["TODOS", *TIPOS_MOV_ESTOQUE], key="ext_tipo")
-        dt_ini = f3.date_input("De", value=date.today() - timedelta(days=180), key="ext_ini")
-        dt_fim = f4.date_input("Até", value=date.today(), key="ext_fim")
+        dt_ini = f3.date_input("Data inicial", value=date.today() - timedelta(days=180), key="ext_ini")
+        dt_fim = f4.date_input("Data final", value=date.today(), key="ext_fim")
 
     movs = estoque_repo.list_movimentacoes(
         peca_id=peca_opcoes[peca_sel],
@@ -164,7 +164,7 @@ def _tab_inventario(user: dict) -> None:
 
         if selecionadas:
             with st.form("form_inventario", border=False):
-                c1, c2 = st.columns([1.2, 3])
+                c1, c2 = st.columns([1.2, 3], vertical_alignment="bottom")
                 dt_inv = c1.date_input("Data do Inventário", value=date.today())
                 obs = c2.text_input(
                     "Justificativa / Observação obrigatória *",
@@ -175,7 +175,7 @@ def _tab_inventario(user: dict) -> None:
                 contagens = []
                 for label in selecionadas:
                     peca = opcoes[label]
-                    col_a, col_b, col_c = st.columns([3, 1.2, 1.5])
+                    col_a, col_b, col_c = st.columns([3, 1.2, 1.5], vertical_alignment="center")
                     col_a.markdown(f"**{peca['sku']}** — {peca['nome']} (`{peca['localizacao_estoque']}`)")
                     col_b.caption(f"Sistema: **{peca['estoque_atual']}**")
                     qtd_contada = col_c.number_input(

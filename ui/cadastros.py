@@ -10,9 +10,10 @@ from ui.components import fmt_bool, fmt_moeda, get_session_user, mostrar_erro, r
 
 def _tab_clientes(usuario_id: int) -> None:
     with st.container(border=True):
-        c_busca, c_ativos = st.columns([3.5, 1])
+        c_busca, c_ativos = st.columns([3.5, 1.2], vertical_alignment="bottom")
         busca = c_busca.text_input("Buscar cliente (nome, CPF/CNPJ ou telefone)", key="cli_busca")
-        somente_ativos = c_ativos.checkbox("Somente ativos", value=True, key="cli_ativos")
+        filtro_ativos = c_ativos.selectbox("Exibição", ["Somente ativos", "Todos"], key="cli_ativos")
+        somente_ativos = filtro_ativos == "Somente ativos"
 
     clientes = cadastro_repo.list_clientes(somente_ativos=somente_ativos, busca=busca)
     if clientes:
@@ -94,9 +95,10 @@ def _tab_motos(usuario_id: int) -> None:
     clientes_ativos = cadastro_repo.list_clientes(somente_ativos=True)
 
     with st.container(border=True):
-        c_busca, c_ativos = st.columns([3.5, 1])
+        c_busca, c_ativos = st.columns([3.5, 1.2], vertical_alignment="bottom")
         busca = c_busca.text_input("Buscar moto (placa, marca, modelo ou cliente)", key="moto_busca")
-        somente_ativos = c_ativos.checkbox("Somente ativas", value=True, key="moto_ativos")
+        filtro_ativos = c_ativos.selectbox("Exibição", ["Somente ativas", "Todas"], key="moto_ativos")
+        somente_ativos = filtro_ativos == "Somente ativas"
 
     motos = cadastro_repo.list_motos(somente_ativos=somente_ativos, busca=busca)
     if motos:
@@ -206,9 +208,10 @@ def _tab_motos(usuario_id: int) -> None:
 
 def _tab_fornecedores(usuario_id: int) -> None:
     with st.container(border=True):
-        c_busca, c_ativos = st.columns([3.5, 1])
+        c_busca, c_ativos = st.columns([3.5, 1.2], vertical_alignment="bottom")
         busca = c_busca.text_input("Buscar fornecedor (razão social, fantasia ou CNPJ)", key="forn_busca")
-        somente_ativos = c_ativos.checkbox("Somente ativos", value=True, key="forn_ativos")
+        filtro_ativos = c_ativos.selectbox("Exibição", ["Somente ativos", "Todos"], key="forn_ativos")
+        somente_ativos = filtro_ativos == "Somente ativos"
 
     fornecedores = cadastro_repo.list_fornecedores(somente_ativos=somente_ativos, busca=busca)
     if fornecedores:
@@ -296,9 +299,10 @@ def _tab_pecas(usuario_id: int) -> None:
     categorias = cadastro_repo.list_categorias_item(tipo="PECA")
 
     with st.container(border=True):
-        c_busca, c_ativos = st.columns([3.5, 1])
+        c_busca, c_ativos = st.columns([3.5, 1.2], vertical_alignment="bottom")
         busca = c_busca.text_input("Buscar peça (SKU, nome, marca ou localização)", key="peca_busca")
-        somente_ativos = c_ativos.checkbox("Somente ativas", value=True, key="peca_ativos")
+        filtro_ativos = c_ativos.selectbox("Exibição", ["Somente ativas", "Todas"], key="peca_ativos")
+        somente_ativos = filtro_ativos == "Somente ativas"
 
     pecas = cadastro_repo.list_pecas(somente_ativos=somente_ativos, busca=busca)
     if pecas:
@@ -652,7 +656,7 @@ def _tab_auxiliares(usuario_id: int) -> None:
             df_ci.columns = ["ID", "Categoria", "Aplicação", "Ativa"]
             st.dataframe(df_ci, use_container_width=True, hide_index=True)
         with st.form("form_nova_cat_item", clear_on_submit=True, border=False):
-            ci1, ci2, ci3 = st.columns([3, 1.5, 1])
+            ci1, ci2, ci3 = st.columns([3, 1.5, 1.2], vertical_alignment="bottom")
             nome_ci = ci1.text_input("Nova Categoria de Item *")
             tipo_ci = ci2.selectbox("Aplicação", ["PECA", "SERVICO"])
             if ci3.form_submit_button("Adicionar", icon=":material/add:", use_container_width=True):

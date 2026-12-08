@@ -33,7 +33,7 @@ def _tab_nova_venda_balcao(user: dict) -> None:
             f"{p['sku']} - {p['nome']} (Disp: {p['estoque_atual']} | {fmt_moeda(p['preco_venda'])})": p
             for p in pecas
         }
-        c1, c2, c3, c4 = st.columns([3.2, 1, 1.3, 1.2])
+        c1, c2, c3, c4 = st.columns([3.2, 1, 1.3, 1.2], vertical_alignment="bottom")
         p_sel = c1.selectbox("Peça", list(peca_map.keys()), key="vnd_add_peca")
         p_obj = peca_map[p_sel]
         qtd = c2.number_input("Qtd", min_value=1, value=1, step=1, key="vnd_add_qtd")
@@ -69,7 +69,7 @@ def _tab_nova_venda_balcao(user: dict) -> None:
         st.dataframe(df_car, use_container_width=True, hide_index=True)
 
         bruto = sum(i["subtotal"] for i in carrinho)
-        ct1, ct2 = st.columns([3.5, 1])
+        ct1, ct2 = st.columns([3.5, 1], vertical_alignment="center")
         ct1.markdown(f"**Subtotal Bruto:** {fmt_moeda(bruto)}")
         if ct2.button("Limpar carrinho", icon=":material/delete_sweep:", use_container_width=True):
             st.session_state["venda_carrinho"] = []
@@ -141,11 +141,11 @@ def _tab_historico_vendas(user: dict) -> None:
     contas = cadastro_repo.list_contas_financeiras(somente_ativos=True)
 
     with st.container(border=True):
-        f1, f2, f3, f4 = st.columns([1.3, 1.3, 1.2, 1.2])
+        f1, f2, f3, f4 = st.columns([1.3, 1.3, 1.2, 1.2], vertical_alignment="bottom")
         st_sel = f1.selectbox("Status", ["TODOS", *VENDA_STATUS], key="vnd_hist_st")
         orig_sel = f2.selectbox("Origem", ["TODOS", "BALCAO", "OS"], key="vnd_hist_orig")
-        dt_ini = f3.date_input("De", value=date.today() - timedelta(days=180), key="vnd_hist_ini")
-        dt_fim = f4.date_input("Até", value=date.today(), key="vnd_hist_fim")
+        dt_ini = f3.date_input("Data inicial", value=date.today() - timedelta(days=180), key="vnd_hist_ini")
+        dt_fim = f4.date_input("Data final", value=date.today(), key="vnd_hist_fim")
 
     vendas = venda_repo.list_vendas(
         status=st_sel,

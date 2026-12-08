@@ -5,9 +5,9 @@ import streamlit as st
 
 CUSTOM_CSS = """
 <style>
-    /* Layout principal com respiro equilibrado */
+    /* Layout principal com respiro abaixo do header fixo do Streamlit */
     .block-container {
-        padding-top: 1.75rem;
+        padding-top: 4rem !important;
         padding-bottom: 2.5rem;
         max-width: 1380px;
     }
@@ -142,7 +142,8 @@ CUSTOM_CSS = """
 
     /* Cabeçalho de página */
     .jm-page-header {
-        margin-bottom: 1.1rem;
+        margin-top: 0.25rem;
+        margin-bottom: 1.15rem;
         padding-bottom: 0.85rem;
         border-bottom: 1px solid #E2E8F0;
     }
@@ -151,7 +152,7 @@ CUSTOM_CSS = """
         font-weight: 700;
         color: #0F172A;
         letter-spacing: -0.02em;
-        line-height: 1.25;
+        line-height: 1.3;
     }
     .jm-page-subtitle {
         font-size: 0.9rem;

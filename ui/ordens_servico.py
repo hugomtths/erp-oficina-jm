@@ -36,7 +36,7 @@ def _tab_fila_os(user: dict) -> None:
 
     st.markdown("<div style='height: 0.4rem;'></div>", unsafe_allow_html=True)
     with st.container(border=True):
-        f1, f2, f3 = st.columns([1.4, 2, 2.6])
+        f1, f2, f3 = st.columns([1.4, 2, 2.6], vertical_alignment="bottom")
         st_sel = f1.selectbox("Status", ["TODOS", *OS_STATUS], key="os_fila_status")
 
         mec_opcoes = {"Todos os mecânicos": None} | {m["nome"]: m["id"] for m in mecanicos}
@@ -278,7 +278,7 @@ def _tab_gerenciar_os(user: dict) -> None:
 
                 if os_servs:
                     rem_s_map = {f"#{s['id']} - {s['servico_nome']}": s["id"] for s in os_servs}
-                    rs1, rs2 = st.columns([3, 1.2])
+                    rs1, rs2 = st.columns([3, 1.2], vertical_alignment="bottom")
                     rs_sel = rs1.selectbox("Remover serviço", list(rem_s_map.keys()), label_visibility="collapsed")
                     if rs2.button("Remover", icon=":material/delete:", key="btn_rem_os_serv", use_container_width=True):
                         try:
@@ -336,7 +336,7 @@ def _tab_gerenciar_os(user: dict) -> None:
 
                 if os_pecas:
                     rem_p_map = {f"#{p['id']} - {p['sku']} {p['peca_nome']}": p["id"] for p in os_pecas}
-                    rp1, rp2 = st.columns([3, 1.2])
+                    rp1, rp2 = st.columns([3, 1.2], vertical_alignment="bottom")
                     rp_sel = rp1.selectbox("Remover peça", list(rem_p_map.keys()), label_visibility="collapsed")
                     if rp2.button("Remover", icon=":material/delete:", key="btn_rem_os_peca", use_container_width=True):
                         try:

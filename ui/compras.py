@@ -26,13 +26,12 @@ def _tab_nova_compra(usuario_id: int) -> None:
     with st.container(border=True):
         st.markdown("#### 1. Itens do Pedido de Compra")
         peca_map = {f"{p['sku']} - {p['nome']} (Est: {p['estoque_atual']})": p for p in pecas}
-        c1, c2, c3, c4 = st.columns([3.2, 1, 1.3, 1.2])
+        c1, c2, c3, c4 = st.columns([3.2, 1, 1.3, 1.2], vertical_alignment="bottom")
         p_sel = c1.selectbox("Peça", list(peca_map.keys()), key="comp_add_peca")
         peca_obj = peca_map[p_sel]
         qtd = c2.number_input("Qtd", min_value=1, value=5, step=1, key="comp_add_qtd")
         custo_sug = float(peca_obj["custo_medio"] or 0.0)
         custo = c3.number_input("Custo Unit. (R$)", min_value=0.0, value=custo_sug, step=1.0, key="comp_add_custo")
-        st.markdown("", unsafe_allow_html=False)
         if c4.button("Adicionar", icon=":material/add:", use_container_width=True, key="btn_comp_add"):
             st.session_state["compra_carrinho"].append(
                 {
@@ -55,7 +54,7 @@ def _tab_nova_compra(usuario_id: int) -> None:
             st.dataframe(df_car, use_container_width=True, hide_index=True)
 
             total_pedido = sum(i["subtotal"] for i in carrinho)
-            col_tot, col_limp = st.columns([3.5, 1])
+            col_tot, col_limp = st.columns([3.5, 1], vertical_alignment="center")
             col_tot.markdown(f"**Total do Pedido:** {fmt_moeda(total_pedido)}")
             if col_limp.button("Limpar itens", icon=":material/delete_sweep:", use_container_width=True):
                 st.session_state["compra_carrinho"] = []
@@ -122,7 +121,7 @@ def _tab_historico_compras(usuario_id: int) -> None:
     contas = cadastro_repo.list_contas_financeiras(somente_ativos=True)
 
     with st.container(border=True):
-        f1, f2 = st.columns([1.5, 2.5])
+        f1, f2 = st.columns([1.5, 2.5], vertical_alignment="bottom")
         st_sel = f1.selectbox("Status", ["TODOS", *COMPRA_STATUS], key="comp_hist_st")
         forn_op = {"Todos os fornecedores": None} | {f["razao_social"]: f["id"] for f in fornecedores}
         forn_sel = f2.selectbox("Fornecedor", list(forn_op.keys()), key="comp_hist_forn")

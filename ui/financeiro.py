@@ -22,7 +22,7 @@ def _tab_contas_pagar(usuario_id: int) -> None:
     fornecedores = cadastro_repo.list_fornecedores(somente_ativos=True)
 
     with st.container(border=True):
-        f1, f2, f3 = st.columns([1.4, 1.5, 1.5])
+        f1, f2, f3 = st.columns([1.4, 1.5, 1.5], vertical_alignment="bottom")
         st_sel = f1.selectbox("Status", ["TODOS", *CP_STATUS], key="cp_st")
         dt_ini = f2.date_input("Vencimento de", value=date.today() - timedelta(days=180), key="cp_ini")
         dt_fim = f3.date_input("Vencimento até", value=date.today() + timedelta(days=180), key="cp_fim")
@@ -153,7 +153,7 @@ def _tab_contas_receber(usuario_id: int) -> None:
     contas = cadastro_repo.list_contas_financeiras(somente_ativos=True)
 
     with st.container(border=True):
-        f1, f2, f3, f4 = st.columns([1.3, 1.2, 1.3, 1.3])
+        f1, f2, f3, f4 = st.columns([1.3, 1.2, 1.3, 1.3], vertical_alignment="bottom")
         st_sel = f1.selectbox("Status", ["TODOS", *CR_STATUS], key="cr_st")
         orig_sel = f2.selectbox("Origem", ["TODOS", "OS", "BALCAO"], key="cr_orig")
         dt_ini = f3.date_input("Vencimento de", value=date.today() - timedelta(days=180), key="cr_ini")
@@ -249,12 +249,12 @@ def _tab_fluxo_caixa() -> None:
     contas = cadastro_repo.list_contas_financeiras(somente_ativos=False)
 
     with st.container(border=True):
-        f1, f2, f3, f4 = st.columns([2, 1.2, 1.2, 1.2])
+        f1, f2, f3, f4 = st.columns([2, 1.2, 1.2, 1.2], vertical_alignment="bottom")
         conta_op = {"Todas as contas": None} | {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
         conta_sel = f1.selectbox("Conta Financeira", list(conta_op.keys()), key="fc_conta")
         tipo_sel = f2.selectbox("Tipo", ["TODOS", "ENTRADA", "SAIDA"], key="fc_tipo")
-        dt_ini = f3.date_input("De", value=date.today() - timedelta(days=180), key="fc_ini")
-        dt_fim = f4.date_input("Até", value=date.today(), key="fc_fim")
+        dt_ini = f3.date_input("Data inicial", value=date.today() - timedelta(days=180), key="fc_ini")
+        dt_fim = f4.date_input("Data final", value=date.today(), key="fc_fim")
 
     resumo = financeiro_repo.get_resumo_fluxo_caixa(
         conta_financeira_id=conta_op[conta_sel],
@@ -327,7 +327,7 @@ def _tab_conciliacao(usuario_id: int) -> None:
 
     with st.container(border=True):
         conta_map = {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
-        c1, c2, c3 = st.columns([2, 1.2, 1.2])
+        c1, c2, c3 = st.columns([2, 1.2, 1.2], vertical_alignment="bottom")
         conta_sel = c1.selectbox("Conta para Conciliar", list(conta_map.keys()), key="conc_conta")
         dt_ini = c2.date_input("Período de", value=date.today().replace(day=1), key="conc_ini")
         dt_fim = c3.date_input("Período até", value=date.today(), key="conc_fim")
@@ -361,7 +361,7 @@ def _tab_conciliacao(usuario_id: int) -> None:
                     list(mov_opcoes.keys()),
                     default=list(mov_opcoes.keys()),
                 )
-                r1, r2 = st.columns([1.2, 2.5])
+                r1, r2 = st.columns([1.4, 2.5], vertical_alignment="bottom")
                 saldo_inf = r1.number_input(
                     "Saldo Real Informado (Extrato/Gaveta) (R$)",
                     value=float(saldo_sistema),

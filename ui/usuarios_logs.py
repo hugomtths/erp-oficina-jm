@@ -53,14 +53,19 @@ def render() -> None:
                 idx_mec = mec_vals.index(alvo["mecanico_id"]) if alvo["mecanico_id"] in mec_vals else 0
 
                 with st.form("form_edit_usuario", border=False):
-                    c1, c2, c3 = st.columns([1.2, 2, 1])
+                    c1, c2, c3 = st.columns([1.2, 2, 1.1], vertical_alignment="bottom")
                     perfil = c1.selectbox(
                         "Perfil RBAC",
                         list(PERFIS_USUARIO),
                         index=list(PERFIS_USUARIO).index(alvo["perfil"]),
                     )
                     mec_label = c2.selectbox("Vincular Mecânico (se perfil MECANICO)", mec_labels, index=idx_mec)
-                    ativo = c3.checkbox("Usuário ativo", value=bool(alvo["ativo"]))
+                    situacao = c3.selectbox(
+                        "Situação",
+                        ["Ativo", "Inativo"],
+                        index=0 if alvo["ativo"] else 1,
+                    )
+                    ativo = situacao == "Ativo"
 
                     if st.form_submit_button("Salvar Permissões", type="primary", icon=":material/save:"):
                         try:
