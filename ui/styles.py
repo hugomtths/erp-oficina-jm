@@ -1,6 +1,27 @@
 """Estilos CSS limpos e sóbrios para o ERP & BI da Oficina JM."""
 
+import base64
+from pathlib import Path
+
 import streamlit as st
+
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+LOGIN_BG_PATH = ROOT_DIR / "assets" / "login_bg.jpg"
+
+# Ícone oficial "G" multicolorido do Google (SVG URL-encoded)
+GOOGLE_G_SVG_DATA_URI = (
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E"
+    "%3Cpath fill='%23EA4335' d='M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 "
+    "14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z'/%3E"
+    "%3Cpath fill='%234285F4' d='M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 "
+    "5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z'/%3E"
+    "%3Cpath fill='%23FBBC05' d='M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 "
+    "16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z'/%3E"
+    "%3Cpath fill='%2334A853' d='M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 "
+    "2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E"
+    "%3C/svg%3E"
+)
 
 
 CUSTOM_CSS = """
@@ -178,6 +199,177 @@ CUSTOM_CSS = """
 """
 
 
+@st.cache_data(show_spinner=False)
+def _load_login_bg_base64() -> str:
+    if not LOGIN_BG_PATH.exists():
+        return ""
+    return base64.b64encode(LOGIN_BG_PATH.read_bytes()).decode("ascii")
+
+
 def inject_styles() -> None:
-    """Injeta a folha de estilos customizada na sessão atual do Streamlit."""
+    """Injeta a folha de estilos customizada do ERP."""
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+
+
+def inject_login_styles() -> None:
+    """Injeta o visual imersivo da tela de login com foto de fundo e botão oficial Google."""
+    b64 = _load_login_bg_base64()
+    if b64:
+        bg_rule = (
+            "background-image: "
+            "linear-gradient(135deg, rgba(15, 23, 42, 0.80) 0%, rgba(15, 23, 42, 0.64) 55%, rgba(15, 23, 42, 0.84) 100%), "
+            f'url("data:image/jpeg;base64,{b64}");'
+        )
+    else:
+        bg_rule = "background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);"
+
+    login_css = f"""
+    <style>
+        header[data-testid="stHeader"] {{
+            background: transparent !important;
+        }}
+        section[data-testid="stSidebar"] {{
+            display: none !important;
+        }}
+        [data-testid="stAppViewContainer"] {{
+            {bg_rule}
+            background-size: cover !important;
+            background-position: center !important;
+            background-attachment: fixed !important;
+        }}
+        .block-container {{
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            max-width: 100% !important;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }}
+
+        /* Card central de autenticação */
+        .st-key-login_card {{
+            max-width: 440px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.97) !important;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 0.9) !important;
+            border-top: 4px solid #B91C1C !important;
+            border-radius: 14px !important;
+            padding: 2rem 2.1rem 1.75rem 2.1rem !important;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45) !important;
+        }}
+
+        /* Cabeçalho do card */
+        .jm-login-head {{
+            text-align: center;
+            margin-bottom: 1.25rem;
+        }}
+        .jm-login-emblem {{
+            width: 52px;
+            height: 52px;
+            margin: 0 auto 0.85rem auto;
+            border-radius: 12px;
+            background: #B91C1C;
+            color: #FFFFFF;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            font-weight: 800;
+            letter-spacing: 0.03em;
+            box-shadow: 0 6px 16px rgba(185, 28, 28, 0.28);
+        }}
+        .jm-login-title {{
+            font-size: 1.55rem;
+            font-weight: 700;
+            color: #0F172A;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+        }}
+        .jm-login-subtitle {{
+            font-size: 0.88rem;
+            color: #64748B;
+            margin-top: 4px;
+        }}
+        .jm-login-divider {{
+            height: 1px;
+            background: #E2E8F0;
+            margin: 1.25rem 0;
+        }}
+        .jm-login-desc {{
+            font-size: 0.9rem;
+            color: #475569;
+            text-align: center;
+            line-height: 1.5;
+            margin-bottom: 1.25rem;
+        }}
+
+        /* Botão oficial branco do Google com ícone multicolorido */
+        .st-key-btn_google_login button {{
+            background-color: #FFFFFF !important;
+            color: #1F1F1F !important;
+            border: 1px solid #DADCE0 !important;
+            border-radius: 8px !important;
+            height: 48px !important;
+            padding: 0 18px !important;
+            box-shadow: 0 1px 3px rgba(60, 64, 67, 0.12) !important;
+            transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 12px !important;
+        }}
+        .st-key-btn_google_login button::before {{
+            content: "";
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+            background-image: url("{GOOGLE_G_SVG_DATA_URI}");
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }}
+        .st-key-btn_google_login button:hover {{
+            background-color: #F8F9FA !important;
+            border-color: #C6C9CE !important;
+            box-shadow: 0 2px 6px rgba(60, 64, 67, 0.2) !important;
+        }}
+        .st-key-btn_google_login button:active {{
+            background-color: #F1F3F4 !important;
+        }}
+        .st-key-btn_google_login button p {{
+            color: #1F1F1F !important;
+            font-size: 0.95rem !important;
+            font-weight: 500 !important;
+            margin: 0 !important;
+        }}
+
+        /* Rodapé discreto no card */
+        .jm-login-pills {{
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 1.35rem;
+            padding-top: 1.1rem;
+            border-top: 1px solid #F1F5F9;
+        }}
+        .jm-login-pill {{
+            font-size: 0.74rem;
+            font-weight: 500;
+            color: #475569;
+            background: #F1F5F9;
+            padding: 4px 10px;
+            border-radius: 999px;
+        }}
+        .jm-login-footnote {{
+            text-align: center;
+            font-size: 0.75rem;
+            color: #94A3B8;
+            margin-top: 0.9rem;
+        }}
+    </style>
+    """
+    st.markdown(login_css, unsafe_allow_html=True)

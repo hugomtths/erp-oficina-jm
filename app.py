@@ -25,7 +25,7 @@ from ui import (
     usuarios_logs,
     vendas,
 )
-from ui.styles import inject_styles
+from ui.styles import inject_login_styles, inject_styles
 
 st.set_page_config(
     page_title="Oficina JM | ERP & BI",
@@ -36,38 +36,51 @@ st.set_page_config(
 
 
 def render_login_screen() -> None:
-    """Tela pública limpa exigindo autenticação via conta Google."""
-    inject_styles()
-    st.markdown("<div style='height: 3rem;'></div>", unsafe_allow_html=True)
+    """Tela pública de acesso com fundo temático e botão oficial Google."""
+    inject_login_styles()
 
-    _, col_center, _ = st.columns([1.2, 1.8, 1.2])
-    with col_center:
-        with st.container(border=True):
-            st.markdown("### :material/two_wheeler: Oficina JM")
-            st.caption("Sistema Integrado de Gestão (ERP) e Business Intelligence")
-            st.divider()
-            st.markdown("**Acesso ao Sistema**")
-            st.write(
-                "Entre com sua conta Google autorizada para acessar os módulos de "
-                "cadastros, estoque, compras, ordens de serviço, vendas e financeiro."
+    with st.container(border=True, key="login_card"):
+        st.markdown(
+            """
+            <div class="jm-login-head">
+                <div class="jm-login-emblem">JM</div>
+                <div class="jm-login-title">Oficina JM</div>
+                <div class="jm-login-subtitle">Sistema Integrado de Gestão · Motos & Peças</div>
+            </div>
+            <div class="jm-login-divider"></div>
+            <div class="jm-login-desc">
+                Entre com sua conta Google autorizada para acessar ordens de serviço,
+                controle de estoque, vendas e gestão financeira.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        if not is_auth_configured():
+            st.warning(
+                "A autenticação Google ainda não foi configurada neste ambiente. "
+                "Preencha `.streamlit/secrets.toml` ou os *Secrets* no Streamlit Cloud.",
+                icon=":material/warning:",
             )
-
-            if not is_auth_configured():
-                st.warning(
-                    "A autenticação Google ainda não foi configurada neste ambiente. "
-                    "Preencha `.streamlit/secrets.toml` ou os *Secrets* no Streamlit Cloud.",
-                    icon=":material/warning:",
-                )
-                return
-
-            st.markdown("<div style='height: 0.4rem;'></div>", unsafe_allow_html=True)
+        else:
             if st.button(
-                "Entrar com conta Google",
-                type="primary",
-                icon=":material/login:",
+                "Continuar com o Google",
+                key="btn_google_login",
                 use_container_width=True,
             ):
                 login_google()
+
+        st.markdown(
+            """
+            <div class="jm-login-pills">
+                <span class="jm-login-pill">Ordens de Serviço</span>
+                <span class="jm-login-pill">Estoque e Peças</span>
+                <span class="jm-login-pill">Gestão Financeira</span>
+            </div>
+            <div class="jm-login-footnote">Acesso protegido por autenticação Google</div>
+            """,
+            unsafe_allow_html=True,
+        )
 
 
 def _sync_session_user() -> dict:
