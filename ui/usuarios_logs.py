@@ -13,6 +13,7 @@ from ui.components import (
     mostrar_erro,
     notificar_sucesso,
     render_header,
+    render_paginated_dataframe,
 )
 
 
@@ -43,7 +44,7 @@ def render() -> None:
                 df["ultimo_login_at"] = df["ultimo_login_at"].apply(fmt_datetime)
                 df["mecanico_nome"] = df["mecanico_nome"].fillna("-")
                 df.columns = ["ID", "Nome", "E-mail Google", "Perfil", "Mecânico Vinculado", "Ativo", "Último Acesso"]
-                st.dataframe(df, use_container_width=True, hide_index=True)
+                render_paginated_dataframe(df, key_prefix="usuarios")
 
             st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
             with st.container(border=True):
@@ -59,43 +60,41 @@ def render() -> None:
                 mec_vals = list(mec_opcoes.values())
                 idx_mec = mec_vals.index(alvo["mecanico_id"]) if alvo["mecanico_id"] in mec_vals else 0
 
-                # Key vinculada ao ID + estado atual garante que o form nunca retenha valores antigos
-                rev = st.session_state.get("user_perm_rev", 0)
-                form_key = f"form_edit_usuario_{alvo['id']}_{rev}"
-
-                with st.form(form_key, border=False):
+                # Key vinculada ao ID do usuário mantém a árvore estável sem ghosting ao salvar
+                uid = alvo["id"]
+                with st.form(f"form_edit_usuario_{uid}", border=False):
                     c1, c2, c3 = st.columns([1.2, 2, 1.1], vertical_alignment="bottom")
                     perfil = c1.selectbox(
                         "Perfil RBAC",
                         list(PERFIS_USUARIO),
                         index=list(PERFIS_USUARIO).index(alvo["perfil"]),
-                        key=f"u_perfil_{alvo['id']}_{rev}",
+                        key=f"u_perfil_{uid}",
                     )
                     mec_label = c2.selectbox(
                         "Vincular Mecânico (se perfil MECANICO)",
                         mec_labels,
                         index=idx_mec,
-                        key=f"u_mec_{alvo['id']}_{rev}",
+                        key=f"u_mec_{uid}",
                     )
                     situacao = c3.selectbox(
                         "Situação",
                         ["Ativo", "Inativo"],
                         index=0 if alvo["ativo"] else 1,
-                        key=f"u_sit_{alvo['id']}_{rev}",
+                        key=f"u_sit_{uid}",
                     )
                     ativo = situacao == "Ativo"
 
                     if st.form_submit_button("Salvar Permissões", type="primary", icon=":material/save:"):
                         try:
-                            with st.spinner("Salvando permissões no banco de dados..."):
-                                auth_service.atualizar_acesso_usuario(
-                                    admin_user_id=user["id"],
-                                    target_user_id=alvo["id"],
-                                    perfil=perfil,
-                                    mecanico_id=mec_opcoes[mec_label],
-                                    ativo=ativo,
-                                )
-                            st.session_state["user_perm_rev"] = rev + 1
+                            auth_service.atualizar_acesso_usuario(
+                                admin_user_id=user["id"],
+                                target_user_id=uid,
+                                perfil=perfil,
+                                mecanico_id=mec_opcoes[mec_label],
+                                ativo=ativo,
+                            )
+                            for k in (f"u_perfil_{uid}", f"u_mec_{uid}", f"u_sit_{uid}"):
+                                st.session_state.pop(k, None)
                             notificar_sucesso(
                                 f"Permissões de {alvo['nome']} atualizadas para {perfil} ({situacao})."
                             )
@@ -119,4 +118,4 @@ def render() -> None:
                 df_l["created_at"] = df_l["created_at"].apply(fmt_datetime)
                 df_l["payload_json"] = df_l["payload_json"].apply(lambda x: str(x) if x is not None else "-")
                 df_l.columns = ["ID", "Data/Hora", "Usuário", "Módulo", "Entidade", "Reg. ID", "Ação", "Detalhes"]
-                st.dataframe(df_l, use_container_width=True, hide_index=True)
+                render_paginated_dataframe(df_l, key_prefix="audit_logs", default_page_size=20)

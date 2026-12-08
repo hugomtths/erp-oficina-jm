@@ -12,7 +12,15 @@ from config.constants import (
 )
 from repositories import cadastro_repo, venda_repo
 from services import venda_service
-from ui.components import fmt_data, fmt_moeda, get_session_user, mostrar_erro, notificar_sucesso, render_header
+from ui.components import (
+    fmt_data,
+    fmt_moeda,
+    get_session_user,
+    mostrar_erro,
+    notificar_sucesso,
+    render_header,
+    render_paginated_dataframe,
+)
 
 
 def _tab_nova_venda_balcao(user: dict) -> None:
@@ -192,7 +200,7 @@ def _tab_historico_vendas(user: dict) -> None:
         "Parcelas",
         "Valor Líquido",
     ]
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    render_paginated_dataframe(df, key_prefix="vnd_historico")
 
     st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
     opcoes = {

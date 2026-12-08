@@ -13,7 +13,16 @@ from config.constants import (
 )
 from repositories import cadastro_repo, financeiro_repo
 from services import financeiro_service
-from ui.components import fmt_bool, fmt_data, fmt_moeda, get_session_user, mostrar_erro, notificar_sucesso, render_header
+from ui.components import (
+    fmt_bool,
+    fmt_data,
+    fmt_moeda,
+    get_session_user,
+    mostrar_erro,
+    notificar_sucesso,
+    render_header,
+    render_paginated_dataframe,
+)
 
 
 def _tab_contas_pagar(usuario_id: int) -> None:
@@ -70,7 +79,7 @@ def _tab_contas_pagar(usuario_id: int) -> None:
             "Valor Original",
             "Valor Pago",
         ]
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        render_paginated_dataframe(df, key_prefix="fin_cp")
     else:
         st.info("Nenhuma conta a pagar encontrada no filtro selecionado.")
 
@@ -207,7 +216,7 @@ def _tab_contas_receber(usuario_id: int) -> None:
             "Valor Original",
             "Valor Recebido",
         ]
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        render_paginated_dataframe(df, key_prefix="fin_cr")
     else:
         st.info("Nenhum título a receber encontrado.")
 
@@ -312,7 +321,7 @@ def _tab_fluxo_caixa() -> None:
         "Descrição",
         "Usuário",
     ]
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    render_paginated_dataframe(df, key_prefix="fin_fluxo", default_page_size=20)
 
 
 def _tab_conciliacao(usuario_id: int) -> None:
@@ -429,7 +438,7 @@ def _tab_conciliacao(usuario_id: int) -> None:
                 "Responsável",
                 "Observação",
             ]
-            st.dataframe(df_c, use_container_width=True, hide_index=True)
+            render_paginated_dataframe(df_c, key_prefix="fin_conciliacoes")
         else:
             st.caption("Nenhuma conciliação fechada até o momento.")
 

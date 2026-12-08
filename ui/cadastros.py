@@ -12,6 +12,7 @@ from ui.components import (
     mostrar_erro,
     notificar_sucesso,
     render_header,
+    render_paginated_dataframe,
 )
 
 
@@ -30,7 +31,7 @@ def _tab_clientes(usuario_id: int) -> None:
         df["ativo"] = df["ativo"].apply(fmt_bool)
         df = df.fillna("-")
         df.columns = ["ID", "Nome", "CPF/CNPJ", "Telefone", "E-mail", "Endereço", "Ativo"]
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        render_paginated_dataframe(df, key_prefix="cad_clientes")
     else:
         st.info("Nenhum cliente encontrado.")
 
@@ -134,7 +135,7 @@ def _tab_motos(usuario_id: int) -> None:
         ].copy()
         df["ativo"] = df["ativo"].apply(fmt_bool)
         df.columns = ["ID", "Placa", "Marca", "Modelo", "Ano", "CC", "KM Atual", "Cliente", "Ativa"]
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        render_paginated_dataframe(df, key_prefix="cad_motos")
     else:
         st.info("Nenhuma motocicleta cadastrada.")
 
@@ -248,7 +249,7 @@ def _tab_fornecedores(usuario_id: int) -> None:
         df["ativo"] = df["ativo"].apply(fmt_bool)
         df = df.fillna("-")
         df.columns = ["ID", "Razão Social", "Nome Fantasia", "CNPJ", "Telefone", "E-mail", "Ativo"]
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        render_paginated_dataframe(df, key_prefix="cad_fornecedores")
     else:
         st.info("Nenhum fornecedor cadastrado.")
 
@@ -383,7 +384,7 @@ def _tab_pecas(usuario_id: int) -> None:
             "Mínimo",
             "Ativa",
         ]
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        render_paginated_dataframe(df, key_prefix="cad_pecas")
     else:
         st.info("Nenhuma peça cadastrada.")
 
@@ -495,7 +496,7 @@ def _tab_servicos(usuario_id: int) -> None:
         df["preco_padrao"] = df["preco_padrao"].apply(fmt_moeda)
         df["ativo"] = df["ativo"].apply(fmt_bool)
         df.columns = ["ID", "Serviço", "Categoria", "Preço Padrão", "Tempo Est. (min)", "Ativo"]
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        render_paginated_dataframe(df, key_prefix="cad_servicos")
     else:
         st.info("Nenhum serviço cadastrado.")
 
@@ -581,7 +582,7 @@ def _tab_mecanicos(usuario_id: int) -> None:
         df["ativo"] = df["ativo"].apply(fmt_bool)
         df = df.fillna("-")
         df.columns = ["ID", "Nome", "Telefone", "Especialidade", "Comissão", "Ativo"]
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        render_paginated_dataframe(df, key_prefix="cad_mecanicos")
     else:
         st.info("Nenhum mecânico cadastrado.")
 
@@ -664,7 +665,7 @@ def _tab_auxiliares(usuario_id: int) -> None:
                 df_c["saldo_inicial"] = df_c["saldo_inicial"].apply(fmt_moeda)
                 df_c["ativo"] = df_c["ativo"].apply(fmt_bool)
                 df_c.columns = ["ID", "Conta", "Tipo", "Saldo Inicial", "Ativa"]
-                st.dataframe(df_c, use_container_width=True, hide_index=True)
+                render_paginated_dataframe(df_c, key_prefix="cad_contas_fin")
             with st.form("form_nova_conta_fin", clear_on_submit=True, border=False):
                 nome = st.text_input("Nova Conta Financeira *")
                 a1, a2 = st.columns(2)
@@ -686,7 +687,7 @@ def _tab_auxiliares(usuario_id: int) -> None:
                 df_cf = pd.DataFrame(cats_fin)[["id", "nome", "tipo", "ativo"]].copy()
                 df_cf["ativo"] = df_cf["ativo"].apply(fmt_bool)
                 df_cf.columns = ["ID", "Categoria", "Tipo", "Ativa"]
-                st.dataframe(df_cf, use_container_width=True, hide_index=True)
+                render_paginated_dataframe(df_cf, key_prefix="cad_cats_fin")
             with st.form("form_nova_cat_fin", clear_on_submit=True, border=False):
                 b1, b2 = st.columns([2, 1])
                 nome = b1.text_input("Nova Categoria Financeira *")
@@ -707,7 +708,7 @@ def _tab_auxiliares(usuario_id: int) -> None:
             df_ci = pd.DataFrame(cats_item)[["id", "nome", "tipo", "ativo"]].copy()
             df_ci["ativo"] = df_ci["ativo"].apply(fmt_bool)
             df_ci.columns = ["ID", "Categoria", "Aplicação", "Ativa"]
-            st.dataframe(df_ci, use_container_width=True, hide_index=True)
+            render_paginated_dataframe(df_ci, key_prefix="cad_cats_item")
         with st.form("form_nova_cat_item", clear_on_submit=True, border=False):
             ci1, ci2, ci3 = st.columns([3, 1.5, 1.2], vertical_alignment="bottom")
             nome_ci = ci1.text_input("Nova Categoria de Item *")

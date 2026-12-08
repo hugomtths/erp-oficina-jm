@@ -21,6 +21,7 @@ from ui.components import (
     mostrar_erro,
     notificar_sucesso,
     render_header,
+    render_paginated_dataframe,
     render_status_badge,
 )
 
@@ -76,7 +77,7 @@ def _tab_fila_os(user: dict) -> None:
     df["eh_garantia"] = df["eh_garantia"].apply(fmt_bool)
     df["valor_total"] = df["valor_total"].apply(fmt_moeda)
     df.columns = ["Número OS", "Status", "Abertura", "Cliente", "Placa", "Motocicleta", "Mecânico", "Garantia", "Total"]
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    render_paginated_dataframe(df, key_prefix="os_fila")
 
 
 def _tab_abrir_os(user: dict) -> None:

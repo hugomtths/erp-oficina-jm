@@ -8,7 +8,15 @@ import streamlit as st
 from config.constants import TIPOS_MOV_ESTOQUE
 from repositories import cadastro_repo, estoque_repo
 from services import auth_service, estoque_service
-from ui.components import fmt_data, fmt_moeda, get_session_user, mostrar_erro, notificar_sucesso, render_header
+from ui.components import (
+    fmt_data,
+    fmt_moeda,
+    get_session_user,
+    mostrar_erro,
+    notificar_sucesso,
+    render_header,
+    render_paginated_dataframe,
+)
 
 
 def _tab_posicao() -> None:
@@ -75,7 +83,7 @@ def _tab_posicao() -> None:
         "Valor Estoque",
         "Situação",
     ]
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    render_paginated_dataframe(df, key_prefix="est_posicao")
 
 
 def _tab_extrato() -> None:
@@ -135,7 +143,7 @@ def _tab_extrato() -> None:
         "Usuário",
         "Motivo",
     ]
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    render_paginated_dataframe(df, key_prefix="est_extrato", default_page_size=20)
 
 
 def _tab_inventario(user: dict) -> None:
@@ -218,7 +226,7 @@ def _tab_inventario(user: dict) -> None:
             ].copy()
             df_i["data_inventario"] = df_i["data_inventario"].apply(fmt_data)
             df_i.columns = ["ID", "Data", "Responsável", "Itens Conferidos", "Divergências", "Observação"]
-            st.dataframe(df_i, use_container_width=True, hide_index=True)
+            render_paginated_dataframe(df_i, key_prefix="est_inventarios")
         else:
             st.caption("Nenhum inventário registrado até o momento.")
 

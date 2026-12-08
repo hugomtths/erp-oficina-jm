@@ -8,7 +8,15 @@ import streamlit as st
 from config.constants import COMPRA_STATUS, FORMAS_PAGAMENTO_COMPRA
 from repositories import cadastro_repo, compra_repo
 from services import compra_service
-from ui.components import fmt_data, fmt_moeda, get_session_user, mostrar_erro, notificar_sucesso, render_header
+from ui.components import (
+    fmt_data,
+    fmt_moeda,
+    get_session_user,
+    mostrar_erro,
+    notificar_sucesso,
+    render_header,
+    render_paginated_dataframe,
+)
 
 
 def _tab_nova_compra(usuario_id: int) -> None:
@@ -159,7 +167,7 @@ def _tab_historico_compras(usuario_id: int) -> None:
         "Itens",
         "Valor Total",
     ]
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    render_paginated_dataframe(df, key_prefix="comp_historico")
 
     st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
     with st.container(border=True):
