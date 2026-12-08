@@ -74,11 +74,6 @@ def render_login_screen() -> None:
 
             st.markdown(
                 """
-                <div class="jm-login-pills">
-                    <span class="jm-login-pill">Ordens de Serviço</span>
-                    <span class="jm-login-pill">Estoque e Peças</span>
-                    <span class="jm-login-pill">Gestão Financeira</span>
-                </div>
                 <div class="jm-login-footnote">Acesso protegido por autenticação Google</div>
                 """,
                 unsafe_allow_html=True,

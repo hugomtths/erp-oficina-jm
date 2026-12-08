@@ -311,14 +311,28 @@ def inject_login_styles() -> None:
             background-repeat: no-repeat !important;
             background-attachment: fixed !important;
         }}
+        section[data-testid="stMain"] {{
+            min-height: 100vh !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+        }}
+        [data-testid="stMainBlockContainer"],
         .block-container {{
-            padding-top: 1.5rem !important;
-            padding-bottom: 1.5rem !important;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
             max-width: 1200px !important;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
+            width: 100% !important;
+            min-height: 100vh !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+            margin: 0 auto !important;
+        }}
+        [data-testid="stMainBlockContainer"] > div:first-child {{
+            margin-top: auto !important;
+            margin-bottom: auto !important;
+            width: 100% !important;
         }}
 
         /* Card central de autenticação */
@@ -420,28 +434,11 @@ def inject_login_styles() -> None:
         }}
 
         /* Rodapé discreto no card */
-        .jm-login-pills {{
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 6px;
-            margin-top: 1.35rem;
-            padding-top: 1.1rem;
-            border-top: 1px solid #F1F5F9;
-        }}
-        .jm-login-pill {{
-            font-size: 0.74rem;
-            font-weight: 500;
-            color: #1E40AF;
-            background: #EFF6FF;
-            padding: 4px 10px;
-            border-radius: 999px;
-        }}
         .jm-login-footnote {{
             text-align: center;
-            font-size: 0.75rem;
+            font-size: 0.76rem;
             color: #94A3B8;
-            margin-top: 0.9rem;
+            margin-top: 1.15rem;
         }}
     </style>
     """
