@@ -123,7 +123,8 @@ def _tab_contas_pagar(usuario_id: int) -> None:
         with st.expander("Lançar Despesa Operacional Avulsa"):
             cat_map = {c["nome"]: c["id"] for c in cats_desp}
             forn_map = {"Nenhum (Despesa geral)": None} | {f["razao_social"]: f["id"] for f in fornecedores}
-            with st.form("form_nova_despesa_avulsa", clear_on_submit=True, border=False):
+            rev_desp = st.session_state.get("frev_despesa_avulsa", 0)
+            with st.form(f"form_nova_despesa_avulsa_{rev_desp}", clear_on_submit=False, border=False):
                 desc = st.text_input("Descrição * (ex.: Aluguel Galpão Dez/2026)")
                 d1, d2 = st.columns(2)
                 cat_sel = d1.selectbox("Categoria *", list(cat_map.keys()))
@@ -150,6 +151,7 @@ def _tab_contas_pagar(usuario_id: int) -> None:
                             conta_financeira_id=conta_map[conta_sel],
                             forma_pagamento=forma,
                         )
+                        st.session_state["frev_despesa_avulsa"] = rev_desp + 1
                         notificar_sucesso("Despesa registrada com sucesso.")
                         st.rerun()
                     except Exception as exc:

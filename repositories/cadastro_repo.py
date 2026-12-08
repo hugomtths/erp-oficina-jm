@@ -12,15 +12,27 @@ from repositories.base import execute_returning, fetch_all, fetch_one
 # ------------------------------------------------------------------------------
 
 
+def _status_condition(col: str, somente_ativos: bool, filtro_status: str | None) -> str | None:
+    if filtro_status == "ATIVOS":
+        return f"{col} = TRUE"
+    if filtro_status == "INATIVOS":
+        return f"{col} = FALSE"
+    if filtro_status == "TODOS":
+        return None
+    return f"{col} = TRUE" if somente_ativos else None
+
+
 def list_clientes(
     somente_ativos: bool = True,
     busca: str = "",
+    filtro_status: str | None = None,
     conn: Connection | None = None,
 ) -> list[dict[str, Any]]:
     conds = []
     params: dict[str, Any] = {}
-    if somente_ativos:
-        conds.append("ativo = TRUE")
+    st_cond = _status_condition("ativo", somente_ativos, filtro_status)
+    if st_cond:
+        conds.append(st_cond)
     if busca.strip():
         conds.append("(nome ILIKE :busca OR cpf_cnpj ILIKE :busca OR telefone ILIKE :busca)")
         params["busca"] = f"%{busca.strip()}%"
@@ -77,12 +89,14 @@ def list_motos(
     somente_ativos: bool = True,
     cliente_id: int | None = None,
     busca: str = "",
+    filtro_status: str | None = None,
     conn: Connection | None = None,
 ) -> list[dict[str, Any]]:
     conds = []
     params: dict[str, Any] = {}
-    if somente_ativos:
-        conds.append("m.ativo = TRUE")
+    st_cond = _status_condition("m.ativo", somente_ativos, filtro_status)
+    if st_cond:
+        conds.append(st_cond)
     if cliente_id is not None:
         conds.append("m.cliente_id = :cliente_id")
         params["cliente_id"] = cliente_id
@@ -151,12 +165,14 @@ def update_moto(moto_id: int, data: dict[str, Any], conn: Connection) -> dict[st
 def list_fornecedores(
     somente_ativos: bool = True,
     busca: str = "",
+    filtro_status: str | None = None,
     conn: Connection | None = None,
 ) -> list[dict[str, Any]]:
     conds = []
     params: dict[str, Any] = {}
-    if somente_ativos:
-        conds.append("ativo = TRUE")
+    st_cond = _status_condition("ativo", somente_ativos, filtro_status)
+    if st_cond:
+        conds.append(st_cond)
     if busca.strip():
         conds.append(
             "(razao_social ILIKE :busca OR nome_fantasia ILIKE :busca OR cnpj ILIKE :busca)"
@@ -251,12 +267,14 @@ def list_pecas(
     somente_ativos: bool = True,
     categoria_id: int | None = None,
     busca: str = "",
+    filtro_status: str | None = None,
     conn: Connection | None = None,
 ) -> list[dict[str, Any]]:
     conds = []
     params: dict[str, Any] = {}
-    if somente_ativos:
-        conds.append("p.ativo = TRUE")
+    st_cond = _status_condition("p.ativo", somente_ativos, filtro_status)
+    if st_cond:
+        conds.append(st_cond)
     if categoria_id is not None:
         conds.append("p.categoria_id = :categoria_id")
         params["categoria_id"] = categoria_id
@@ -340,12 +358,14 @@ def update_peca(peca_id: int, data: dict[str, Any], conn: Connection) -> dict[st
 def list_servicos(
     somente_ativos: bool = True,
     busca: str = "",
+    filtro_status: str | None = None,
     conn: Connection | None = None,
 ) -> list[dict[str, Any]]:
     conds = []
     params: dict[str, Any] = {}
-    if somente_ativos:
-        conds.append("s.ativo = TRUE")
+    st_cond = _status_condition("s.ativo", somente_ativos, filtro_status)
+    if st_cond:
+        conds.append(st_cond)
     if busca.strip():
         conds.append("(s.nome ILIKE :busca OR s.descricao ILIKE :busca)")
         params["busca"] = f"%{busca.strip()}%"
@@ -405,9 +425,11 @@ def update_servico(servico_id: int, data: dict[str, Any], conn: Connection) -> d
 
 def list_mecanicos(
     somente_ativos: bool = True,
+    filtro_status: str | None = None,
     conn: Connection | None = None,
 ) -> list[dict[str, Any]]:
-    where = "WHERE ativo = TRUE" if somente_ativos else ""
+    st_cond = _status_condition("ativo", somente_ativos, filtro_status)
+    where = f"WHERE {st_cond}" if st_cond else ""
     return fetch_all(
         f"SELECT * FROM mecanicos {where} ORDER BY nome;",
         conn=conn,

@@ -17,16 +17,54 @@ from ui.components import (
     render_paginated_dataframe,
 )
 
+_EXIBICAO_MAP = {
+    "Somente ativos": "ATIVOS",
+    "Todos": "TODOS",
+    "Somente inativos": "INATIVOS",
+}
+
+
+def _form_key(base: str) -> str:
+    rev = st.session_state.get(f"frev_{base}", 0)
+    return f"{base}_{rev}"
+
+
+def _reset_form(base: str) -> None:
+    st.session_state[f"frev_{base}"] = st.session_state.get(f"frev_{base}", 0) + 1
+
+
+def _reset_page(prefix: str) -> None:
+    st.session_state[f"pg_num_{prefix}"] = 1
+
 
 def _tab_clientes(usuario_id: int) -> None:
     with st.container(border=True):
-        c_busca, c_ordem, c_ativos = st.columns([3.0, 1.1, 1.2], vertical_alignment="bottom")
-        busca = c_busca.text_input("Buscar cliente (nome, CPF/CNPJ ou telefone)", key="cli_busca")
-        ordem = c_ordem.selectbox("Ordem (Nome)", ["A → Z", "Z → A"], key="cli_ordem")
-        filtro_ativos = c_ativos.selectbox("Exibição", ["Somente ativos", "Todos"], key="cli_ativos")
-        somente_ativos = filtro_ativos == "Somente ativos"
+        c_busca, c_ordem, c_exib = st.columns([2.8, 1.1, 1.4], vertical_alignment="bottom")
+        busca = c_busca.text_input(
+            "Buscar cliente (nome, CPF/CNPJ ou telefone)",
+            key="cli_busca",
+            on_change=_reset_page,
+            args=("cad_clientes",),
+        )
+        ordem = c_ordem.selectbox(
+            "Ordem (Nome)",
+            ["A → Z", "Z → A"],
+            key="cli_ordem",
+            on_change=_reset_page,
+            args=("cad_clientes",),
+        )
+        exib_label = c_exib.selectbox(
+            "Exibição",
+            list(_EXIBICAO_MAP.keys()),
+            key="cli_filtro_exib",
+            on_change=_reset_page,
+            args=("cad_clientes",),
+        )
 
-    clientes = cadastro_repo.list_clientes(somente_ativos=somente_ativos, busca=busca)
+    clientes = cadastro_repo.list_clientes(
+        busca=busca,
+        filtro_status=_EXIBICAO_MAP[exib_label],
+    )
     if clientes:
         df = pd.DataFrame(clientes)[
             ["nome", "cpf_cnpj", "telefone", "email", "endereco", "ativo"]
@@ -37,19 +75,19 @@ def _tab_clientes(usuario_id: int) -> None:
         df = aplicar_ordenacao_nome(df, "Nome", ordem)
         render_paginated_dataframe(df, key_prefix="cad_clientes")
     else:
-        st.info("Nenhum cliente encontrado.")
+        st.info("Nenhum cliente encontrado para o filtro selecionado.")
 
     col_novo, col_edit = st.columns(2)
     with col_novo:
-        with st.expander("Novo Cliente", expanded=not bool(clientes)):
-            with st.form("form_novo_cliente", clear_on_submit=True, border=False):
+        with st.expander("Novo Cliente", expanded=not bool(clientes) and exib_label == "Somente ativos"):
+            with st.form(_form_key("form_novo_cliente"), clear_on_submit=False, border=False):
                 nome = st.text_input("Nome completo *")
                 c1, c2 = st.columns(2)
                 cpf_cnpj = c1.text_input(
                     "CPF ou CNPJ",
                     max_chars=18,
                     placeholder="000.000.000-00 ou 00.000.000/0001-00",
-                    help="Somente números. A máscara de CPF (11 dígitos) ou CNPJ (14 dígitos) é aplicada automaticamente.",
+                    help="Somente números. CPF (11 dígitos) ou CNPJ (14 dígitos) com máscara automática.",
                 )
                 telefone = c2.text_input(
                     "Telefone / WhatsApp *",
@@ -71,6 +109,7 @@ def _tab_clientes(usuario_id: int) -> None:
                             endereco=endereco,
                             observacoes=obs,
                         )
+                        _reset_form("form_novo_cliente")
                         notificar_sucesso(f"Cliente '{nome.strip()}' cadastrado com sucesso.")
                         st.rerun()
                     except Exception as exc:
@@ -78,16 +117,17 @@ def _tab_clientes(usuario_id: int) -> None:
 
     with col_edit:
         with st.expander("Editar ou Inativar Cliente"):
-            todos_clientes = cadastro_repo.list_clientes(somente_ativos=False)
+            todos_clientes = cadastro_repo.list_clientes(filtro_status="TODOS")
             if not todos_clientes:
                 st.caption("Cadastre um cliente primeiro.")
             else:
                 opcoes = {
-                    f"{c['nome']} ({c['cpf_cnpj'] or c['telefone']})": c for c in todos_clientes
+                    f"{c['nome']} ({c['cpf_cnpj'] or c['telefone']}){' [INATIVO]' if not c['ativo'] else ''}": c
+                    for c in todos_clientes
                 }
                 sel = st.selectbox("Selecione o cliente", list(opcoes.keys()), key="sel_edit_cli")
                 atual = opcoes[sel]
-                with st.form(f"form_edit_cliente_{atual['id']}", border=False):
+                with st.form(f"form_edit_cliente_{atual['id']}", clear_on_submit=False, border=False):
                     nome = st.text_input("Nome *", value=atual["nome"])
                     c1, c2 = st.columns(2)
                     cpf_cnpj = c1.text_input(
@@ -126,16 +166,32 @@ def _tab_clientes(usuario_id: int) -> None:
 
 
 def _tab_motos(usuario_id: int) -> None:
-    clientes_ativos = cadastro_repo.list_clientes(somente_ativos=True)
+    clientes_ativos = cadastro_repo.list_clientes(filtro_status="ATIVOS")
 
     with st.container(border=True):
-        c_busca, c_ordem, c_ativos = st.columns([3.0, 1.1, 1.2], vertical_alignment="bottom")
-        busca = c_busca.text_input("Buscar moto (placa, marca, modelo ou cliente)", key="moto_busca")
-        ordem = c_ordem.selectbox("Ordem (Modelo)", ["A → Z", "Z → A"], key="moto_ordem")
-        filtro_ativos = c_ativos.selectbox("Exibição", ["Somente ativas", "Todas"], key="moto_ativos")
-        somente_ativos = filtro_ativos == "Somente ativas"
+        c_busca, c_ordem, c_exib = st.columns([2.8, 1.1, 1.4], vertical_alignment="bottom")
+        busca = c_busca.text_input(
+            "Buscar moto (placa, marca, modelo ou cliente)",
+            key="moto_busca",
+            on_change=_reset_page,
+            args=("cad_motos",),
+        )
+        ordem = c_ordem.selectbox(
+            "Ordem (Modelo)",
+            ["A → Z", "Z → A"],
+            key="moto_ordem",
+            on_change=_reset_page,
+            args=("cad_motos",),
+        )
+        exib_label = c_exib.selectbox(
+            "Exibição",
+            list(_EXIBICAO_MAP.keys()),
+            key="moto_filtro_exib",
+            on_change=_reset_page,
+            args=("cad_motos",),
+        )
 
-    motos = cadastro_repo.list_motos(somente_ativos=somente_ativos, busca=busca)
+    motos = cadastro_repo.list_motos(busca=busca, filtro_status=_EXIBICAO_MAP[exib_label])
     if motos:
         df = pd.DataFrame(motos)[
             ["placa", "marca", "modelo", "ano", "cilindrada", "km_atual", "cliente_nome", "ativo"]
@@ -145,16 +201,16 @@ def _tab_motos(usuario_id: int) -> None:
         df = aplicar_ordenacao_nome(df, "Modelo", ordem)
         render_paginated_dataframe(df, key_prefix="cad_motos")
     else:
-        st.info("Nenhuma motocicleta cadastrada.")
+        st.info("Nenhuma motocicleta encontrada para o filtro selecionado.")
 
     col_novo, col_edit = st.columns(2)
     with col_novo:
-        with st.expander("Nova Motocicleta", expanded=not bool(motos)):
+        with st.expander("Nova Motocicleta", expanded=not bool(motos) and exib_label == "Somente ativos"):
             if not clientes_ativos:
                 st.warning("Cadastre ao menos um cliente antes de cadastrar uma moto.")
             else:
                 cli_map = {c["nome"]: c["id"] for c in clientes_ativos}
-                with st.form("form_nova_moto", clear_on_submit=True, border=False):
+                with st.form(_form_key("form_nova_moto"), clear_on_submit=False, border=False):
                     cli_label = st.selectbox("Cliente proprietário *", list(cli_map.keys()))
                     c0, c_cor = st.columns(2)
                     placa = c0.text_input("Placa *", max_chars=7, placeholder="ABC1D23")
@@ -179,6 +235,7 @@ def _tab_motos(usuario_id: int) -> None:
                                 cor=cor,
                                 km_atual=int(km_atual),
                             )
+                            _reset_form("form_nova_moto")
                             notificar_sucesso("Moto cadastrada com sucesso.")
                             st.rerun()
                         except Exception as exc:
@@ -186,13 +243,13 @@ def _tab_motos(usuario_id: int) -> None:
 
     with col_edit:
         with st.expander("Editar ou Inativar Motocicleta"):
-            todas_motos = cadastro_repo.list_motos(somente_ativos=False)
-            todos_clientes = cadastro_repo.list_clientes(somente_ativos=False)
+            todas_motos = cadastro_repo.list_motos(filtro_status="TODOS")
+            todos_clientes = cadastro_repo.list_clientes(filtro_status="TODOS")
             if not todas_motos:
                 st.caption("Nenhuma moto para editar.")
             else:
                 moto_map = {
-                    f"{m['placa']} — {m['marca']} {m['modelo']} ({m['cliente_nome']})": m
+                    f"{m['placa']} — {m['marca']} {m['modelo']} ({m['cliente_nome']}){' [INATIVA]' if not m['ativo'] else ''}": m
                     for m in todas_motos
                 }
                 sel = st.selectbox("Selecione a moto", list(moto_map.keys()), key="sel_edit_moto")
@@ -201,7 +258,7 @@ def _tab_motos(usuario_id: int) -> None:
                 cli_labels = [c["nome"] for c in todos_clientes]
                 idx_cli = cli_ids.index(atual["cliente_id"]) if atual["cliente_id"] in cli_ids else 0
 
-                with st.form(f"form_edit_moto_{atual['id']}", border=False):
+                with st.form(f"form_edit_moto_{atual['id']}", clear_on_submit=False, border=False):
                     cli_idx = st.selectbox(
                         "Cliente proprietário *",
                         range(len(cli_labels)),
@@ -244,13 +301,29 @@ def _tab_motos(usuario_id: int) -> None:
 
 def _tab_fornecedores(usuario_id: int) -> None:
     with st.container(border=True):
-        c_busca, c_ordem, c_ativos = st.columns([3.0, 1.1, 1.2], vertical_alignment="bottom")
-        busca = c_busca.text_input("Buscar fornecedor (razão social, fantasia ou CNPJ)", key="forn_busca")
-        ordem = c_ordem.selectbox("Ordem (Razão)", ["A → Z", "Z → A"], key="forn_ordem")
-        filtro_ativos = c_ativos.selectbox("Exibição", ["Somente ativos", "Todos"], key="forn_ativos")
-        somente_ativos = filtro_ativos == "Somente ativos"
+        c_busca, c_ordem, c_exib = st.columns([2.8, 1.1, 1.4], vertical_alignment="bottom")
+        busca = c_busca.text_input(
+            "Buscar fornecedor (razão social, fantasia ou CNPJ)",
+            key="forn_busca",
+            on_change=_reset_page,
+            args=("cad_fornecedores",),
+        )
+        ordem = c_ordem.selectbox(
+            "Ordem (Razão)",
+            ["A → Z", "Z → A"],
+            key="forn_ordem",
+            on_change=_reset_page,
+            args=("cad_fornecedores",),
+        )
+        exib_label = c_exib.selectbox(
+            "Exibição",
+            list(_EXIBICAO_MAP.keys()),
+            key="forn_filtro_exib",
+            on_change=_reset_page,
+            args=("cad_fornecedores",),
+        )
 
-    fornecedores = cadastro_repo.list_fornecedores(somente_ativos=somente_ativos, busca=busca)
+    fornecedores = cadastro_repo.list_fornecedores(busca=busca, filtro_status=_EXIBICAO_MAP[exib_label])
     if fornecedores:
         df = pd.DataFrame(fornecedores)[
             ["razao_social", "nome_fantasia", "cnpj", "telefone", "email", "ativo"]
@@ -261,12 +334,12 @@ def _tab_fornecedores(usuario_id: int) -> None:
         df = aplicar_ordenacao_nome(df, "Razão Social", ordem)
         render_paginated_dataframe(df, key_prefix="cad_fornecedores")
     else:
-        st.info("Nenhum fornecedor cadastrado.")
+        st.info("Nenhum fornecedor encontrado para o filtro selecionado.")
 
     col_novo, col_edit = st.columns(2)
     with col_novo:
-        with st.expander("Novo Fornecedor", expanded=not bool(fornecedores)):
-            with st.form("form_novo_fornecedor", clear_on_submit=True, border=False):
+        with st.expander("Novo Fornecedor", expanded=not bool(fornecedores) and exib_label == "Somente ativos"):
+            with st.form(_form_key("form_novo_fornecedor"), clear_on_submit=False, border=False):
                 razao = st.text_input("Razão Social *")
                 c1, c2 = st.columns(2)
                 fantasia = c1.text_input("Nome Fantasia")
@@ -296,6 +369,7 @@ def _tab_fornecedores(usuario_id: int) -> None:
                             email=email,
                             endereco=endereco,
                         )
+                        _reset_form("form_novo_fornecedor")
                         notificar_sucesso("Fornecedor cadastrado com sucesso.")
                         st.rerun()
                     except Exception as exc:
@@ -303,14 +377,16 @@ def _tab_fornecedores(usuario_id: int) -> None:
 
     with col_edit:
         with st.expander("Editar ou Inativar Fornecedor"):
-            todos = cadastro_repo.list_fornecedores(somente_ativos=False)
+            todos = cadastro_repo.list_fornecedores(filtro_status="TODOS")
             if not todos:
                 st.caption("Nenhum fornecedor para editar.")
             else:
-                opcoes = {f["razao_social"]: f for f in todos}
+                opcoes = {
+                    f"{f['razao_social']}{' [INATIVO]' if not f['ativo'] else ''}": f for f in todos
+                }
                 sel = st.selectbox("Selecione o fornecedor", list(opcoes.keys()), key="sel_edit_forn")
                 atual = opcoes[sel]
-                with st.form(f"form_edit_fornecedor_{atual['id']}", border=False):
+                with st.form(f"form_edit_fornecedor_{atual['id']}", clear_on_submit=False, border=False):
                     razao = st.text_input("Razão Social *", value=atual["razao_social"])
                     c1, c2 = st.columns(2)
                     fantasia = c1.text_input("Nome Fantasia", value=atual["nome_fantasia"] or "")
@@ -357,13 +433,29 @@ def _tab_pecas(usuario_id: int) -> None:
     categorias = cadastro_repo.list_categorias_item(tipo="PECA")
 
     with st.container(border=True):
-        c_busca, c_ordem, c_ativos = st.columns([3.0, 1.1, 1.2], vertical_alignment="bottom")
-        busca = c_busca.text_input("Buscar peça (SKU, nome, marca ou localização)", key="peca_busca")
-        ordem = c_ordem.selectbox("Ordem (Peça)", ["A → Z", "Z → A"], key="peca_ordem")
-        filtro_ativos = c_ativos.selectbox("Exibição", ["Somente ativas", "Todas"], key="peca_ativos")
-        somente_ativos = filtro_ativos == "Somente ativas"
+        c_busca, c_ordem, c_exib = st.columns([2.8, 1.1, 1.4], vertical_alignment="bottom")
+        busca = c_busca.text_input(
+            "Buscar peça (SKU, nome, marca ou localização)",
+            key="peca_busca",
+            on_change=_reset_page,
+            args=("cad_pecas",),
+        )
+        ordem = c_ordem.selectbox(
+            "Ordem (Peça)",
+            ["A → Z", "Z → A"],
+            key="peca_ordem",
+            on_change=_reset_page,
+            args=("cad_pecas",),
+        )
+        exib_label = c_exib.selectbox(
+            "Exibição",
+            list(_EXIBICAO_MAP.keys()),
+            key="peca_filtro_exib",
+            on_change=_reset_page,
+            args=("cad_pecas",),
+        )
 
-    pecas = cadastro_repo.list_pecas(somente_ativos=somente_ativos, busca=busca)
+    pecas = cadastro_repo.list_pecas(busca=busca, filtro_status=_EXIBICAO_MAP[exib_label])
     if pecas:
         df = pd.DataFrame(pecas)[
             [
@@ -398,13 +490,13 @@ def _tab_pecas(usuario_id: int) -> None:
         df = aplicar_ordenacao_nome(df, "Peça", ordem)
         render_paginated_dataframe(df, key_prefix="cad_pecas")
     else:
-        st.info("Nenhuma peça cadastrada.")
+        st.info("Nenhuma peça encontrada para o filtro selecionado.")
 
     col_novo, col_edit = st.columns(2)
     cat_map = {c["nome"]: c["id"] for c in categorias}
     with col_novo:
-        with st.expander("Nova Peça", expanded=not bool(pecas)):
-            with st.form("form_nova_peca", clear_on_submit=True, border=False):
+        with st.expander("Nova Peça", expanded=not bool(pecas) and exib_label == "Somente ativos"):
+            with st.form(_form_key("form_nova_peca"), clear_on_submit=False, border=False):
                 c1, c2 = st.columns(2)
                 sku = c1.text_input("SKU * (ex.: FRE-004)")
                 unidade = c2.selectbox("Unidade", ["UN", "KIT", "PAR", "LT", "CX"])
@@ -431,6 +523,7 @@ def _tab_pecas(usuario_id: int) -> None:
                             unidade=unidade,
                             custo_medio_inicial=float(custo_inicial),
                         )
+                        _reset_form("form_nova_peca")
                         notificar_sucesso("Peça cadastrada com sucesso.", [alerta] if alerta else None)
                         st.rerun()
                     except Exception as exc:
@@ -438,11 +531,14 @@ def _tab_pecas(usuario_id: int) -> None:
 
     with col_edit:
         with st.expander("Editar ou Inativar Peça"):
-            todas = cadastro_repo.list_pecas(somente_ativos=False)
+            todas = cadastro_repo.list_pecas(filtro_status="TODOS")
             if not todas:
                 st.caption("Nenhuma peça para editar.")
             else:
-                opcoes = {f"{p['sku']} - {p['nome']}": p for p in todas}
+                opcoes = {
+                    f"{p['sku']} - {p['nome']}{' [INATIVA]' if not p['ativo'] else ''}": p
+                    for p in todas
+                }
                 sel = st.selectbox("Selecione a peça", list(opcoes.keys()), key="sel_edit_peca")
                 atual = opcoes[sel]
                 cat_ids = [c["id"] for c in categorias]
@@ -451,7 +547,7 @@ def _tab_pecas(usuario_id: int) -> None:
                 unidades = ["UN", "KIT", "PAR", "LT", "CX"]
                 idx_un = unidades.index(atual["unidade"]) if atual["unidade"] in unidades else 0
 
-                with st.form(f"form_edit_peca_{atual['id']}", border=False):
+                with st.form(f"form_edit_peca_{atual['id']}", clear_on_submit=False, border=False):
                     c1, c2 = st.columns(2)
                     sku = c1.text_input("SKU *", value=atual["sku"])
                     unidade = c2.selectbox("Unidade", unidades, index=idx_un)
@@ -500,11 +596,29 @@ def _tab_pecas(usuario_id: int) -> None:
 def _tab_servicos(usuario_id: int) -> None:
     categorias = cadastro_repo.list_categorias_item(tipo="SERVICO")
     with st.container(border=True):
-        c_busca, c_ordem = st.columns([3.5, 1.2], vertical_alignment="bottom")
-        busca = c_busca.text_input("Buscar serviço", key="serv_busca")
-        ordem = c_ordem.selectbox("Ordem (Serviço)", ["A → Z", "Z → A"], key="serv_ordem")
+        c_busca, c_ordem, c_exib = st.columns([2.8, 1.1, 1.4], vertical_alignment="bottom")
+        busca = c_busca.text_input(
+            "Buscar serviço",
+            key="serv_busca",
+            on_change=_reset_page,
+            args=("cad_servicos",),
+        )
+        ordem = c_ordem.selectbox(
+            "Ordem (Serviço)",
+            ["A → Z", "Z → A"],
+            key="serv_ordem",
+            on_change=_reset_page,
+            args=("cad_servicos",),
+        )
+        exib_label = c_exib.selectbox(
+            "Exibição",
+            list(_EXIBICAO_MAP.keys()),
+            key="serv_filtro_exib",
+            on_change=_reset_page,
+            args=("cad_servicos",),
+        )
 
-    servicos = cadastro_repo.list_servicos(somente_ativos=False, busca=busca)
+    servicos = cadastro_repo.list_servicos(busca=busca, filtro_status=_EXIBICAO_MAP[exib_label])
 
     if servicos:
         df = pd.DataFrame(servicos)[
@@ -516,13 +630,13 @@ def _tab_servicos(usuario_id: int) -> None:
         df = aplicar_ordenacao_nome(df, "Serviço", ordem)
         render_paginated_dataframe(df, key_prefix="cad_servicos")
     else:
-        st.info("Nenhum serviço cadastrado.")
+        st.info("Nenhum serviço encontrado para o filtro selecionado.")
 
     col_novo, col_edit = st.columns(2)
     cat_map = {c["nome"]: c["id"] for c in categorias}
     with col_novo:
-        with st.expander("Novo Serviço", expanded=not bool(servicos)):
-            with st.form("form_novo_servico", clear_on_submit=True, border=False):
+        with st.expander("Novo Serviço", expanded=not bool(servicos) and exib_label == "Somente ativos"):
+            with st.form(_form_key("form_novo_servico"), clear_on_submit=False, border=False):
                 nome = st.text_input("Nome do Serviço *")
                 cat_label = st.selectbox("Categoria *", list(cat_map.keys()))
                 c1, c2 = st.columns(2)
@@ -539,6 +653,7 @@ def _tab_servicos(usuario_id: int) -> None:
                             tempo_estimado_min=int(tempo),
                             descricao=desc,
                         )
+                        _reset_form("form_novo_servico")
                         notificar_sucesso("Serviço cadastrado com sucesso.")
                         st.rerun()
                     except Exception as exc:
@@ -546,17 +661,19 @@ def _tab_servicos(usuario_id: int) -> None:
 
     with col_edit:
         with st.expander("Editar ou Inativar Serviço"):
-            todos_servicos = cadastro_repo.list_servicos(somente_ativos=False)
+            todos_servicos = cadastro_repo.list_servicos(filtro_status="TODOS")
             if not todos_servicos:
                 st.caption("Nenhum serviço para editar.")
             else:
-                opcoes = {s["nome"]: s for s in todos_servicos}
+                opcoes = {
+                    f"{s['nome']}{' [INATIVO]' if not s['ativo'] else ''}": s for s in todos_servicos
+                }
                 sel = st.selectbox("Selecione o serviço", list(opcoes.keys()), key="sel_edit_serv")
                 atual = opcoes[sel]
                 cat_ids = [c["id"] for c in categorias]
                 cat_nomes = [c["nome"] for c in categorias]
                 idx_cat = cat_ids.index(atual["categoria_id"]) if atual["categoria_id"] in cat_ids else 0
-                with st.form(f"form_edit_servico_{atual['id']}", border=False):
+                with st.form(f"form_edit_servico_{atual['id']}", clear_on_submit=False, border=False):
                     nome = st.text_input("Nome *", value=atual["nome"])
                     cat_idx = st.selectbox(
                         "Categoria *",
@@ -593,11 +710,24 @@ def _tab_servicos(usuario_id: int) -> None:
 
 def _tab_mecanicos(usuario_id: int) -> None:
     with st.container(border=True):
-        h1, h2 = st.columns([3.5, 1.2], vertical_alignment="bottom")
+        h1, h2, h3 = st.columns([2.8, 1.1, 1.4], vertical_alignment="bottom")
         h1.markdown("#### Equipe de Mecânicos")
-        ordem = h2.selectbox("Ordem (Nome)", ["A → Z", "Z → A"], key="mec_ordem")
+        ordem = h2.selectbox(
+            "Ordem (Nome)",
+            ["A → Z", "Z → A"],
+            key="mec_ordem",
+            on_change=_reset_page,
+            args=("cad_mecanicos",),
+        )
+        exib_label = h3.selectbox(
+            "Exibição",
+            list(_EXIBICAO_MAP.keys()),
+            key="mec_filtro_exib",
+            on_change=_reset_page,
+            args=("cad_mecanicos",),
+        )
 
-    mecanicos = cadastro_repo.list_mecanicos(somente_ativos=False)
+    mecanicos = cadastro_repo.list_mecanicos(filtro_status=_EXIBICAO_MAP[exib_label])
     if mecanicos:
         df = pd.DataFrame(mecanicos)[
             ["nome", "telefone", "especialidade", "comissao_pct", "ativo"]
@@ -609,12 +739,12 @@ def _tab_mecanicos(usuario_id: int) -> None:
         df = aplicar_ordenacao_nome(df, "Nome", ordem)
         render_paginated_dataframe(df, key_prefix="cad_mecanicos")
     else:
-        st.info("Nenhum mecânico cadastrado.")
+        st.info("Nenhum mecânico encontrado para o filtro selecionado.")
 
     col_novo, col_edit = st.columns(2)
     with col_novo:
-        with st.expander("Novo Mecânico", expanded=not bool(mecanicos)):
-            with st.form("form_novo_mecanico", clear_on_submit=True, border=False):
+        with st.expander("Novo Mecânico", expanded=not bool(mecanicos) and exib_label == "Somente ativos"):
+            with st.form(_form_key("form_novo_mecanico"), clear_on_submit=False, border=False):
                 nome = st.text_input("Nome completo *")
                 c1, c2 = st.columns(2)
                 telefone = c1.text_input(
@@ -634,6 +764,7 @@ def _tab_mecanicos(usuario_id: int) -> None:
                             especialidade=especialidade,
                             comissao_pct=float(comissao),
                         )
+                        _reset_form("form_novo_mecanico")
                         notificar_sucesso("Mecânico cadastrado com sucesso.")
                         st.rerun()
                     except Exception as exc:
@@ -641,13 +772,16 @@ def _tab_mecanicos(usuario_id: int) -> None:
 
     with col_edit:
         with st.expander("Editar ou Inativar Mecânico"):
-            if not mecanicos:
+            todos_mecs = cadastro_repo.list_mecanicos(filtro_status="TODOS")
+            if not todos_mecs:
                 st.caption("Nenhum mecânico para editar.")
             else:
-                opcoes = {m["nome"]: m for m in mecanicos}
+                opcoes = {
+                    f"{m['nome']}{' [INATIVO]' if not m['ativo'] else ''}": m for m in todos_mecs
+                }
                 sel = st.selectbox("Selecione o mecânico", list(opcoes.keys()), key="sel_edit_mec")
                 atual = opcoes[sel]
-                with st.form(f"form_edit_mecanico_{atual['id']}", border=False):
+                with st.form(f"form_edit_mecanico_{atual['id']}", clear_on_submit=False, border=False):
                     nome = st.text_input("Nome *", value=atual["nome"])
                     c1, c2 = st.columns(2)
                     telefone = c1.text_input(
@@ -691,7 +825,7 @@ def _tab_auxiliares(usuario_id: int) -> None:
                 df_c["ativo"] = df_c["ativo"].apply(fmt_bool)
                 df_c.columns = ["Conta", "Tipo", "Saldo Inicial", "Ativa"]
                 render_paginated_dataframe(df_c, key_prefix="cad_contas_fin")
-            with st.form("form_nova_conta_fin", clear_on_submit=True, border=False):
+            with st.form(_form_key("form_nova_conta_fin"), clear_on_submit=False, border=False):
                 nome = st.text_input("Nova Conta Financeira *")
                 a1, a2 = st.columns(2)
                 tipo = a1.selectbox("Tipo", ["CAIXA", "BANCO"])
@@ -699,6 +833,7 @@ def _tab_auxiliares(usuario_id: int) -> None:
                 if st.form_submit_button("Adicionar Conta", icon=":material/add:"):
                     try:
                         cadastro_service.criar_conta_financeira(usuario_id, nome, tipo, float(saldo_ini))
+                        _reset_form("form_nova_conta_fin")
                         notificar_sucesso("Conta financeira adicionada.")
                         st.rerun()
                     except Exception as exc:
@@ -713,13 +848,14 @@ def _tab_auxiliares(usuario_id: int) -> None:
                 df_cf["ativo"] = df_cf["ativo"].apply(fmt_bool)
                 df_cf.columns = ["Categoria", "Tipo", "Ativa"]
                 render_paginated_dataframe(df_cf, key_prefix="cad_cats_fin")
-            with st.form("form_nova_cat_fin", clear_on_submit=True, border=False):
+            with st.form(_form_key("form_nova_cat_fin"), clear_on_submit=False, border=False):
                 b1, b2 = st.columns([2, 1], vertical_alignment="bottom")
                 nome = b1.text_input("Nova Categoria Financeira *")
                 tipo = b2.selectbox("Tipo", ["RECEITA", "DESPESA"])
                 if st.form_submit_button("Adicionar Categoria", icon=":material/add:"):
                     try:
                         cadastro_service.criar_categoria_financeira(usuario_id, nome, tipo)
+                        _reset_form("form_nova_cat_fin")
                         notificar_sucesso("Categoria financeira adicionada.")
                         st.rerun()
                     except Exception as exc:
@@ -734,13 +870,14 @@ def _tab_auxiliares(usuario_id: int) -> None:
             df_ci["ativo"] = df_ci["ativo"].apply(fmt_bool)
             df_ci.columns = ["Categoria", "Aplicação", "Ativa"]
             render_paginated_dataframe(df_ci, key_prefix="cad_cats_item")
-        with st.form("form_nova_cat_item", clear_on_submit=True, border=False):
+        with st.form(_form_key("form_nova_cat_item"), clear_on_submit=False, border=False):
             ci1, ci2, ci3 = st.columns([3, 1.5, 1.2], vertical_alignment="bottom")
             nome_ci = ci1.text_input("Nova Categoria de Item *")
             tipo_ci = ci2.selectbox("Aplicação", ["PECA", "SERVICO"])
             if ci3.form_submit_button("Adicionar", icon=":material/add:", use_container_width=True):
                 try:
                     cadastro_service.criar_categoria_item(usuario_id, nome_ci, tipo_ci)
+                    _reset_form("form_nova_cat_item")
                     notificar_sucesso("Categoria de item adicionada.")
                     st.rerun()
                 except Exception as exc:

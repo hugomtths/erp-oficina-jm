@@ -8,7 +8,6 @@ from typing import Any
 
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as st_components
 
 from services.exceptions import RegraNegocioError
 
@@ -191,113 +190,127 @@ def aplicar_ordenacao_nome(df: pd.DataFrame, col_nome: str, ordem: str) -> pd.Da
     ).reset_index(drop=True)
 
 
+_INPUT_MASKS_JS = """
+export default function(component) {
+    function formatPhone(raw) {
+        const d = raw.replace(/\\D/g, '').slice(0, 11);
+        if (d.length === 0) return '';
+        if (d.length <= 2) return '(' + d;
+        if (d.length <= 6) return '(' + d.slice(0, 2) + ') ' + d.slice(2);
+        if (d.length <= 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+        return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+    }
+
+    function formatCpf(d) {
+        if (d.length <= 3) return d;
+        if (d.length <= 6) return d.slice(0, 3) + '.' + d.slice(3);
+        if (d.length <= 9) return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6);
+        return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6, 9) + '-' + d.slice(9, 11);
+    }
+
+    function formatCnpj(d) {
+        if (d.length <= 2) return d;
+        if (d.length <= 5) return d.slice(0, 2) + '.' + d.slice(2);
+        if (d.length <= 8) return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5);
+        if (d.length <= 12) return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5, 8) + '/' + d.slice(8);
+        return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5, 8) + '/' + d.slice(8, 12) + '-' + d.slice(12, 14);
+    }
+
+    function formatCpfCnpj(raw) {
+        const d = raw.replace(/\\D/g, '').slice(0, 14);
+        return d.length <= 11 ? formatCpf(d) : formatCnpj(d);
+    }
+
+    function formatOnlyCnpj(raw) {
+        const d = raw.replace(/\\D/g, '').slice(0, 14);
+        return formatCnpj(d);
+    }
+
+    function formatPlaca(raw) {
+        return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+    }
+
+    const nativeSetter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        'value'
+    ).set;
+
+    function setReactValue(input, newVal) {
+        if (input.value === newVal) return;
+        nativeSetter.call(input, newVal);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function attachMask(input, formatter, numericMode) {
+        if (input.dataset.jmMaskBound === '1') return;
+        input.dataset.jmMaskBound = '1';
+        if (numericMode) {
+            input.setAttribute('inputmode', 'numeric');
+        }
+
+        input.addEventListener('keydown', function(e) {
+            if (!numericMode) return;
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            const allowed = [
+                'Backspace', 'Delete', 'Tab', 'Enter', 'Escape',
+                'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'
+            ];
+            if (allowed.includes(e.key)) return;
+            if (!/^\\d$/.test(e.key)) {
+                e.preventDefault();
+            }
+        });
+
+        input.addEventListener('beforeinput', function(e) {
+            if (!numericMode || !e.data) return;
+            if (e.inputType === 'insertText' && !/^\\d+$/.test(e.data)) {
+                e.preventDefault();
+            }
+        });
+
+        input.addEventListener('input', function() {
+            const formatted = formatter(input.value);
+            if (formatted !== input.value) {
+                setReactValue(input, formatted);
+            }
+        });
+    }
+
+    function scanInputs() {
+        const inputs = document.querySelectorAll('input');
+        inputs.forEach(function(inp) {
+            const ph = (inp.getAttribute('placeholder') || '').trim();
+            if (ph === '(87) 99999-8888' || ph === '(87) 3761-1020') {
+                attachMask(inp, formatPhone, true);
+            } else if (ph === '000.000.000-00 ou 00.000.000/0001-00') {
+                attachMask(inp, formatCpfCnpj, true);
+            } else if (ph === '00.000.000/0001-00') {
+                attachMask(inp, formatOnlyCnpj, true);
+            } else if (ph === 'ABC1D23') {
+                attachMask(inp, formatPlaca, false);
+            }
+        });
+    }
+
+    scanInputs();
+    if (!window.__jmMaskObserverV2) {
+        const obs = new MutationObserver(scanInputs);
+        obs.observe(document.body, { childList: true, subtree: true });
+        window.__jmMaskObserverV2 = obs;
+    }
+}
+"""
+
+_INPUT_MASKS_MOUNT = st.components.v2.component(
+    "oficina_jm_input_masks_v2",
+    js=_INPUT_MASKS_JS,
+    isolate_styles=False,
+)
+
+
 def inject_input_masks() -> None:
-    """
-    Aplica máscaras interativas em tempo real (bloqueando letras em campos numéricos)
-    para Telefone, CPF/CNPJ, CNPJ e Placa nos inputs nativos do Streamlit.
-    """
-    st_components.html(
-        """
-        <script>
-        (function() {
-            const doc = window.parent.document;
-            if (!doc) return;
-
-            function formatPhone(raw) {
-                const d = raw.replace(/\\D/g, '').slice(0, 11);
-                if (d.length === 0) return '';
-                if (d.length <= 2) return '(' + d;
-                if (d.length <= 6) return '(' + d.slice(0, 2) + ') ' + d.slice(2);
-                if (d.length <= 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
-                return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
-            }
-
-            function formatCpf(d) {
-                if (d.length <= 3) return d;
-                if (d.length <= 6) return d.slice(0, 3) + '.' + d.slice(3);
-                if (d.length <= 9) return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6);
-                return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6, 9) + '-' + d.slice(9, 11);
-            }
-
-            function formatCnpj(d) {
-                if (d.length <= 2) return d;
-                if (d.length <= 5) return d.slice(0, 2) + '.' + d.slice(2);
-                if (d.length <= 8) return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5);
-                if (d.length <= 12) return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5, 8) + '/' + d.slice(8);
-                return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5, 8) + '/' + d.slice(8, 12) + '-' + d.slice(12, 14);
-            }
-
-            function formatCpfCnpj(raw) {
-                const d = raw.replace(/\\D/g, '').slice(0, 14);
-                return d.length <= 11 ? formatCpf(d) : formatCnpj(d);
-            }
-
-            function formatOnlyCnpj(raw) {
-                const d = raw.replace(/\\D/g, '').slice(0, 14);
-                return formatCnpj(d);
-            }
-
-            function formatPlaca(raw) {
-                return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
-            }
-
-            const nativeSetter = Object.getOwnPropertyDescriptor(
-                window.parent.HTMLInputElement.prototype,
-                'value'
-            ).set;
-
-            function setReactValue(input, newVal) {
-                if (input.value === newVal) return;
-                nativeSetter.call(input, newVal);
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-
-            function attachMask(input, formatter, numericMode) {
-                if (input.dataset.jmMaskBound === '1') return;
-                input.dataset.jmMaskBound = '1';
-                if (numericMode) {
-                    input.setAttribute('inputmode', 'numeric');
-                }
-                input.addEventListener('input', function() {
-                    const formatted = formatter(input.value);
-                    if (formatted !== input.value) {
-                        setReactValue(input, formatted);
-                    }
-                });
-                input.addEventListener('keypress', function(e) {
-                    if (numericMode && e.key && e.key.length === 1 && !/\\d/.test(e.key)) {
-                        e.preventDefault();
-                    }
-                });
-            }
-
-            function scanInputs() {
-                const inputs = doc.querySelectorAll('input[type="text"], input:not([type])');
-                inputs.forEach(function(inp) {
-                    const ph = (inp.getAttribute('placeholder') || '').trim();
-                    if (ph === '(87) 99999-8888' || ph === '(87) 3761-1020') {
-                        attachMask(inp, formatPhone, true);
-                    } else if (ph === '000.000.000-00 ou 00.000.000/0001-00') {
-                        attachMask(inp, formatCpfCnpj, true);
-                    } else if (ph === '00.000.000/0001-00') {
-                        attachMask(inp, formatOnlyCnpj, true);
-                    } else if (ph === 'ABC1D23') {
-                        attachMask(inp, formatPlaca, false);
-                    }
-                });
-            }
-
-            scanInputs();
-            if (!window.parent.__jmMaskObserver) {
-                const obs = new MutationObserver(scanInputs);
-                obs.observe(doc.body, { childList: true, subtree: true });
-                window.parent.__jmMaskObserver = obs;
-            }
-        })();
-        </script>
-        """,
-        height=0,
-    )
+    """Monta o componente v2 no DOM real da página aplicando máscaras em tempo real."""
+    _INPUT_MASKS_MOUNT(key="jm_input_masks_singleton")
 
 
 def get_session_user() -> dict[str, Any]:
