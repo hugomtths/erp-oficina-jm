@@ -12,7 +12,17 @@ from config.auth import (
 from config.db import is_database_configured
 from services import auth_service
 from services.exceptions import RegraNegocioError
-from ui import cadastros, em_breve, estoque, inicio, usuarios_logs
+from ui import (
+    cadastros,
+    compras,
+    em_breve,
+    estoque,
+    financeiro,
+    inicio,
+    ordens_servico,
+    usuarios_logs,
+    vendas,
+)
 
 st.set_page_config(
     page_title="Oficina JM | ERP & BI",
@@ -79,41 +89,6 @@ def _sync_session_user() -> dict:
         st.stop()
 
 
-def _page_compras() -> None:
-    em_breve.render_placeholder(
-        "🛒 Compras & Fornecedores",
-        "Fase 5",
-        "Pedidos de compra, recebimento de mercadorias com entrada automática no Estoque, "
-        "recálculo de custo médio e geração automática em Contas a Pagar.",
-    )
-
-
-def _page_os() -> None:
-    em_breve.render_placeholder(
-        "🔧 Ordens de Serviço (Motos)",
-        "Fase 5",
-        "Ciclo completo de OS (Abertura → Orçamento → Aprovação → Execução → Conclusão → Faturamento), "
-        "histórico de status, baixa automática de peças e garantia/retorno.",
-    )
-
-
-def _page_vendas() -> None:
-    em_breve.render_placeholder(
-        "🧾 Vendas (Balcão & Faturamento)",
-        "Fase 5",
-        "Orçamentos, vendas de peças no balcão, faturamento unificado de OS, comprovantes e "
-        "integração automática com Estoque e Financeiro.",
-    )
-
-
-def _page_financeiro() -> None:
-    em_breve.render_placeholder(
-        "💰 Financeiro (CP, CR, Fluxo e Conciliação)",
-        "Fase 5",
-        "Contas a Pagar, Contas a Receber, Fluxo de Caixa Realizado/Previsto e Conciliação Financeira por conta e período.",
-    )
-
-
 def _page_bi() -> None:
     em_breve.render_placeholder(
         "📊 Business Intelligence (Dashboard)",
@@ -135,11 +110,11 @@ def _build_navigation(perfil: str) -> dict[str, list[st.Page]]:
     add("Cadastros & Estoque", "cadastros", st.Page(cadastros.render, title="Cadastros Base", icon="📋", url_path="cadastros"))
     add("Cadastros & Estoque", "estoque", st.Page(estoque.render, title="Estoque & Inventário", icon="📦", url_path="estoque"))
 
-    add("Operações", "compras", st.Page(_page_compras, title="Compras", icon="🛒", url_path="compras"))
-    add("Operações", "ordens_servico", st.Page(_page_os, title="Ordens de Serviço", icon="🔧", url_path="ordens-servico"))
-    add("Operações", "vendas", st.Page(_page_vendas, title="Vendas (Balcão/OS)", icon="🧾", url_path="vendas"))
+    add("Operações", "compras", st.Page(compras.render, title="Compras", icon="🛒", url_path="compras"))
+    add("Operações", "ordens_servico", st.Page(ordens_servico.render, title="Ordens de Serviço", icon="🔧", url_path="ordens-servico"))
+    add("Operações", "vendas", st.Page(vendas.render, title="Vendas (Balcão/OS)", icon="🧾", url_path="vendas"))
 
-    add("Financeiro", "financeiro", st.Page(_page_financeiro, title="Gestão Financeira", icon="💰", url_path="financeiro"))
+    add("Financeiro", "financeiro", st.Page(financeiro.render, title="Gestão Financeira", icon="💰", url_path="financeiro"))
 
     add("Análise & Gestão", "dashboard_bi", st.Page(_page_bi, title="Dashboard BI (2ª VA)", icon="📊", url_path="dashboard-bi"))
     add("Análise & Gestão", "usuarios_logs", st.Page(usuarios_logs.render, title="Usuários & Auditoria", icon="🔐", url_path="usuarios-logs"))
