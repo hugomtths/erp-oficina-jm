@@ -1,0 +1,202 @@
+"""Interface do Módulo Estoque (Posição Atual, Extrato Imutável e Inventário)."""
+
+from datetime import date, timedelta
+
+import pandas as pd
+import streamlit as st
+
+from config.constants import TIPOS_MOV_ESTOQUE
+from repositories import cadastro_repo, estoque_repo
+from services import auth_service, estoque_service
+from ui.components import fmt_data, fmt_moeda, get_session_user, mostrar_erro, render_header
+
+
+def _tab_posicao() -> None:
+    st.subheader("Posição Atual e Alertas de Reposição")
+    categorias = cadastro_repo.list_categorias_item(tipo="PECA")
+
+    f1, f2, f3 = st.columns([2, 2, 1.5])
+    busca = f1.text_input("Buscar (SKU, nome ou localização)", key="est_busca")
+    cat_opcoes = {"Todas as categorias": None} | {c["nome"]: c["id"] for c in categorias}
+    cat_sel = f2.selectbox("Categoria", list(cat_opcoes.keys()), key="est_cat")
+    status_sel = f3.selectbox("Status", ["TODOS", "CRITICO", "ATENCAO", "OK"], key="est_status")
+
+    itens = estoque_repo.list_posicao_estoque(
+        categoria_id=cat_opcoes[cat_sel],
+        status_alerta=status_sel,
+        busca=busca,
+    )
+
+    total_itens = len(itens)
+    criticos = sum(1 for i in itens if i["status_estoque"] == "CRITICO")
+    atencao = sum(1 for i in itens if i["status_estoque"] == "ATENCAO")
+    valor_total = sum(float(i["valor_imobilizado"]) for i in itens)
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Peças Filtradas", total_itens)
+    m2.metric("Em Ruptura (CRÍTICO)", criticos)
+    m3.metric("Abaixo do Mínimo (ATENÇÃO)", atencao)
+    m4.metric("Valor Imobilizado (Custo)", fmt_moeda(valor_total))
+
+    if not itens:
+        st.info("Nenhuma peça encontrada com os filtros selecionados.")
+        return
+
+    df = pd.DataFrame(itens)[
+        [
+            "sku",
+            "nome",
+            "categoria_nome",
+            "localizacao_estoque",
+            "estoque_atual",
+            "estoque_minimo",
+            "custo_medio",
+            "preco_venda",
+            "margem_pct",
+            "valor_imobilizado",
+            "status_estoque",
+        ]
+    ].copy()
+    df["custo_medio"] = df["custo_medio"].apply(fmt_moeda)
+    df["preco_venda"] = df["preco_venda"].apply(fmt_moeda)
+    df["valor_imobilizado"] = df["valor_imobilizado"].apply(fmt_moeda)
+    df["margem_pct"] = df["margem_pct"].apply(lambda x: f"{float(x):.1f}%")
+    st.dataframe(df, use_container_width=True, hide_index=True)
+
+
+def _tab_extrato() -> None:
+    st.subheader("Extrato de Movimentações (Histórico Imutável)")
+    pecas = cadastro_repo.list_pecas(somente_ativos=False)
+
+    f1, f2, f3, f4 = st.columns([2.5, 1.5, 1.2, 1.2])
+    peca_opcoes = {"Todas as peças": None} | {f"{p['sku']} - {p['nome']}": p["id"] for p in pecas}
+    peca_sel = f1.selectbox("Peça", list(peca_opcoes.keys()), key="ext_peca")
+    tipo_sel = f2.selectbox("Tipo de Movimento", ["TODOS", *TIPOS_MOV_ESTOQUE], key="ext_tipo")
+    dt_ini = f3.date_input("De", value=date.today() - timedelta(days=90), key="ext_ini")
+    dt_fim = f4.date_input("Até", value=date.today(), key="ext_fim")
+
+    movs = estoque_repo.list_movimentacoes(
+        peca_id=peca_opcoes[peca_sel],
+        tipo=tipo_sel,
+        data_inicio=dt_ini,
+        data_fim=dt_fim,
+    )
+    if not movs:
+        st.info("Nenhuma movimentação registrada no período selecionado.")
+        return
+
+    df = pd.DataFrame(movs)[
+        [
+            "id",
+            "data_movimento",
+            "sku",
+            "peca_nome",
+            "tipo",
+            "direcao",
+            "quantidade",
+            "saldo_anterior",
+            "saldo_posterior",
+            "custo_unitario_momento",
+            "origem_tipo",
+            "origem_id",
+            "usuario_nome",
+            "motivo",
+        ]
+    ].copy()
+    df["data_movimento"] = df["data_movimento"].apply(fmt_data)
+    df["custo_unitario_momento"] = df["custo_unitario_momento"].apply(fmt_moeda)
+    st.dataframe(df, use_container_width=True, hide_index=True)
+
+
+def _tab_inventario(user: dict) -> None:
+    st.subheader("Inventário Físico e Ajuste Controlado")
+    if not auth_service.has_permission(user["perfil"], "estoque_inventario"):
+        st.warning("Apenas usuários com perfil ADMIN podem realizar ajustes de inventário.")
+        return
+
+    st.caption(
+        "Use esta tela para conferência física de estoque ou implantação de saldo inicial auditado. "
+        "Toda diferença gera automaticamente um movimento `AJUSTE_INVENTARIO` rastreado."
+    )
+
+    pecas = cadastro_repo.list_pecas(somente_ativos=True)
+    if not pecas:
+        st.info("Cadastre peças primeiro no módulo Cadastros.")
+        return
+
+    opcoes = {f"{p['sku']} - {p['nome']} (Sistema: {p['estoque_atual']})": p for p in pecas}
+    selecionadas = st.multiselect(
+        "Selecione as peças conferidas neste inventário",
+        list(opcoes.keys()),
+        key="inv_pecas_sel",
+    )
+
+    if selecionadas:
+        with st.form("form_inventario"):
+            c1, c2 = st.columns([1, 3])
+            dt_inv = c1.date_input("Data do Inventário", value=date.today())
+            obs = c2.text_input(
+                "Justificativa / Observação obrigatória *",
+                placeholder="Ex.: Contagem mensal prateleira A / Saldo inicial de implantação",
+            )
+
+            st.markdown("**Informe a quantidade física contada para cada peça:**")
+            contagens = []
+            for label in selecionadas:
+                peca = opcoes[label]
+                col_a, col_b, col_c = st.columns([3, 1.2, 1.5])
+                col_a.markdown(f"**{peca['sku']}** — {peca['nome']} (`{peca['localizacao_estoque']}`)")
+                col_b.caption(f"Sistema: **{peca['estoque_atual']}**")
+                qtd_contada = col_c.number_input(
+                    "Contado",
+                    min_value=0,
+                    value=int(peca["estoque_atual"]),
+                    step=1,
+                    key=f"inv_qtd_{peca['id']}",
+                    label_visibility="collapsed",
+                )
+                contagens.append({"peca_id": peca["id"], "saldo_contado": int(qtd_contada)})
+
+            if st.form_submit_button("Confirmar Inventário e Gerar Ajustes", type="primary"):
+                try:
+                    res = estoque_service.registrar_inventario(
+                        usuario_id=user["id"],
+                        data_inventario=dt_inv,
+                        observacao=obs,
+                        contagens=contagens,
+                    )
+                    st.success(
+                        f"Inventário #{res['inventario_id']} concluído! "
+                        f"Itens conferidos: {res['total_itens']} | Ajustes gerados: {res['ajustes_gerados']}."
+                    )
+                    st.rerun()
+                except Exception as exc:
+                    mostrar_erro(exc)
+
+    st.divider()
+    st.markdown("**Histórico de Inventários Realizados**")
+    invs = estoque_repo.list_inventarios()
+    if invs:
+        df_i = pd.DataFrame(invs)[
+            ["id", "data_inventario", "usuario_nome", "total_itens", "itens_com_divergencia", "observacao"]
+        ].copy()
+        df_i["data_inventario"] = df_i["data_inventario"].apply(fmt_data)
+        st.dataframe(df_i, use_container_width=True, hide_index=True)
+    else:
+        st.caption("Nenhum inventário registrado até o momento.")
+
+
+def render() -> None:
+    user = get_session_user()
+    render_header(
+        "📦 Controle de Estoque",
+        "Disponibilidade, localização física, histórico imutável de movimentações e inventário auditado.",
+    )
+
+    tabs = st.tabs(["Posição Atual", "Extrato de Movimentações", "Inventário / Ajuste"])
+    with tabs[0]:
+        _tab_posicao()
+    with tabs[1]:
+        _tab_extrato()
+    with tabs[2]:
+        _tab_inventario(user)
