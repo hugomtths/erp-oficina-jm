@@ -311,35 +311,16 @@ def inject_login_styles() -> None:
             background-repeat: no-repeat !important;
             background-attachment: fixed !important;
         }}
-        section[data-testid="stMain"] {{
-            min-height: 100vh !important;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: center !important;
-        }}
-        [data-testid="stMainBlockContainer"],
-        .block-container {{
-            padding-top: 0 !important;
-            padding-bottom: 0 !important;
-            max-width: 1200px !important;
-            width: 100% !important;
-            min-height: 100vh !important;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: center !important;
-            margin: 0 auto !important;
-        }}
-        [data-testid="stMainBlockContainer"] > div:first-child {{
-            margin-top: auto !important;
-            margin-bottom: auto !important;
-            width: 100% !important;
-        }}
-
-        /* Card central de autenticação */
+        /* Card central de autenticação centralizado na viewport */
         .st-key-login_card {{
-            width: 100%;
-            max-width: 430px;
-            margin: 0 auto !important;
+            position: fixed !important;
+            top: 50% !important;
+            left: 50% !important;
+            transform: translate(-50%, -50%) !important;
+            width: min(430px, 92vw) !important;
+            max-width: 430px !important;
+            z-index: 100 !important;
+            margin: 0 !important;
             background: #FFFFFF !important;
             border: 1px solid rgba(255, 255, 255, 0.25) !important;
             border-radius: 14px !important;
