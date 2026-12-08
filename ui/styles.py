@@ -1,13 +1,9 @@
 """Estilos CSS limpos e sóbrios para o ERP & BI da Oficina JM."""
 
-import base64
-from pathlib import Path
+import urllib.parse
 
 import streamlit as st
 
-
-ROOT_DIR = Path(__file__).resolve().parent.parent
-LOGIN_BG_PATH = ROOT_DIR / "assets" / "login_bg.jpg"
 
 # Ícone oficial "G" multicolorido do Google (SVG URL-encoded)
 GOOGLE_G_SVG_DATA_URI = (
@@ -22,6 +18,17 @@ GOOGLE_G_SVG_DATA_URI = (
     "2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E"
     "%3C/svg%3E"
 )
+
+# Fundo geométrico azul royal (#2148C0) com ondas orgânicas e arcos concêntricos sutis
+_LOGIN_BG_SVG = """<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='xMidYMid slice'>
+  <rect width='1440' height='900' fill='#2148C0'/>
+  <path d='M460,0 C550,150 720,195 960,185 C1150,175 1270,285 1190,460 C1120,610 1005,730 1150,900 L1440,900 L1440,0 Z' fill='#264ECA'/>
+  <path d='M780,0 C880,120 1060,150 1240,120 C1340,104 1400,140 1440,210 L1440,0 Z' fill='#2A53D1' opacity='0.55'/>
+  <circle cx='0' cy='900' r='440' fill='#264ECA'/>
+  <circle cx='0' cy='900' r='310' fill='#2148C0'/>
+  <circle cx='0' cy='900' r='185' fill='#2850CE'/>
+</svg>"""
+LOGIN_BG_SVG_DATA_URI = "data:image/svg+xml," + urllib.parse.quote(_LOGIN_BG_SVG)
 
 
 CUSTOM_CSS = """
@@ -122,7 +129,7 @@ CUSTOM_CSS = """
     .jm-brand-title {
         font-size: 1.15rem;
         font-weight: 700;
-        color: #0F172A;
+        color: #2148C0;
         letter-spacing: -0.01em;
     }
     .jm-brand-sub {
@@ -157,8 +164,8 @@ CUSTOM_CSS = """
         border-radius: 999px;
         font-size: 0.72rem;
         font-weight: 600;
-        background-color: #FEE2E2;
-        color: #991B1B;
+        background-color: #DBEAFE;
+        color: #1E40AF;
     }
 
     /* Cabeçalho de página */
@@ -199,30 +206,13 @@ CUSTOM_CSS = """
 """
 
 
-@st.cache_data(show_spinner=False)
-def _load_login_bg_base64() -> str:
-    if not LOGIN_BG_PATH.exists():
-        return ""
-    return base64.b64encode(LOGIN_BG_PATH.read_bytes()).decode("ascii")
-
-
 def inject_styles() -> None:
     """Injeta a folha de estilos customizada do ERP."""
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
 def inject_login_styles() -> None:
-    """Injeta o visual imersivo da tela de login com foto de fundo e botão oficial Google."""
-    b64 = _load_login_bg_base64()
-    if b64:
-        bg_rule = (
-            "background-image: "
-            "linear-gradient(135deg, rgba(15, 23, 42, 0.80) 0%, rgba(15, 23, 42, 0.64) 55%, rgba(15, 23, 42, 0.84) 100%), "
-            f'url("data:image/jpeg;base64,{b64}");'
-        )
-    else:
-        bg_rule = "background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);"
-
+    """Injeta o visual da tela de login azul royal geométrico com card centralizado."""
     login_css = f"""
     <style>
         header[data-testid="stHeader"] {{
@@ -232,15 +222,17 @@ def inject_login_styles() -> None:
             display: none !important;
         }}
         [data-testid="stAppViewContainer"] {{
-            {bg_rule}
+            background-color: #2148C0 !important;
+            background-image: url("{LOGIN_BG_SVG_DATA_URI}") !important;
             background-size: cover !important;
             background-position: center !important;
+            background-repeat: no-repeat !important;
             background-attachment: fixed !important;
         }}
         .block-container {{
-            padding-top: 0 !important;
-            padding-bottom: 0 !important;
-            max-width: 100% !important;
+            padding-top: 1.5rem !important;
+            padding-bottom: 1.5rem !important;
+            max-width: 1200px !important;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
@@ -249,15 +241,14 @@ def inject_login_styles() -> None:
 
         /* Card central de autenticação */
         .st-key-login_card {{
-            max-width: 440px;
-            margin: 0 auto;
-            background: rgba(255, 255, 255, 0.97) !important;
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(226, 232, 240, 0.9) !important;
-            border-top: 4px solid #B91C1C !important;
+            width: 100%;
+            max-width: 430px;
+            margin: 0 auto !important;
+            background: #FFFFFF !important;
+            border: 1px solid rgba(255, 255, 255, 0.25) !important;
             border-radius: 14px !important;
-            padding: 2rem 2.1rem 1.75rem 2.1rem !important;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45) !important;
+            padding: 2.1rem 2.1rem 1.8rem 2.1rem !important;
+            box-shadow: 0 24px 60px rgba(10, 26, 84, 0.38) !important;
         }}
 
         /* Cabeçalho do card */
@@ -266,19 +257,19 @@ def inject_login_styles() -> None:
             margin-bottom: 1.25rem;
         }}
         .jm-login-emblem {{
-            width: 52px;
-            height: 52px;
-            margin: 0 auto 0.85rem auto;
-            border-radius: 12px;
-            background: #B91C1C;
+            width: 54px;
+            height: 54px;
+            margin: 0 auto 0.9rem auto;
+            border-radius: 14px;
+            background: #2148C0;
             color: #FFFFFF;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.2rem;
+            font-size: 1.25rem;
             font-weight: 800;
             letter-spacing: 0.03em;
-            box-shadow: 0 6px 16px rgba(185, 28, 28, 0.28);
+            box-shadow: 0 8px 18px rgba(33, 72, 192, 0.30);
         }}
         .jm-login-title {{
             font-size: 1.55rem;
@@ -359,8 +350,8 @@ def inject_login_styles() -> None:
         .jm-login-pill {{
             font-size: 0.74rem;
             font-weight: 500;
-            color: #475569;
-            background: #F1F5F9;
+            color: #1E40AF;
+            background: #EFF6FF;
             padding: 4px 10px;
             border-radius: 999px;
         }}
