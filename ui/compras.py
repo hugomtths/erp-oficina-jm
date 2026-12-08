@@ -8,7 +8,7 @@ import streamlit as st
 from config.constants import COMPRA_STATUS, FORMAS_PAGAMENTO_COMPRA
 from repositories import cadastro_repo, compra_repo
 from services import compra_service
-from ui.components import fmt_data, fmt_moeda, get_session_user, mostrar_erro, render_header
+from ui.components import fmt_data, fmt_moeda, get_session_user, mostrar_erro, notificar_sucesso, render_header
 
 
 def _tab_nova_compra(usuario_id: int) -> None:
@@ -108,9 +108,7 @@ def _tab_nova_compra(usuario_id: int) -> None:
                     msg = f"Compra #{res['compra_id']} registrada ({fmt_moeda(res['valor_total'])})."
                     if res["recebida"]:
                         msg += " Estoque e Contas a Pagar atualizados."
-                    st.success(msg)
-                    for alerta in res["alertas_margem"]:
-                        st.warning(alerta, icon=":material/warning:")
+                    notificar_sucesso(msg, res["alertas_margem"] or None)
                     st.rerun()
                 except Exception as exc:
                     mostrar_erro(exc)
@@ -200,9 +198,10 @@ def _tab_historico_compras(usuario_id: int) -> None:
                                 pagar_imediatamente=pagar_now,
                                 conta_financeira_id=conta_map[conta_sel],
                             )
-                            st.success(f"Compra #{compra['id']} recebida. Estoque e Financeiro atualizados.")
-                            for al in alertas:
-                                st.warning(al, icon=":material/warning:")
+                            notificar_sucesso(
+                                f"Compra #{compra['id']} recebida. Estoque e Financeiro atualizados.",
+                                alertas or None,
+                            )
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)
@@ -211,7 +210,7 @@ def _tab_historico_compras(usuario_id: int) -> None:
                 if st.button("Cancelar Pedido", icon=":material/cancel:", use_container_width=True):
                     try:
                         compra_service.cancelar_pedido_compra(usuario_id, compra["id"])
-                        st.success(f"Compra #{compra['id']} cancelada.")
+                        notificar_sucesso(f"Compra #{compra['id']} cancelada.")
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)

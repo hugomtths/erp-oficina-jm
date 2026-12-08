@@ -6,7 +6,14 @@ import streamlit as st
 from config.constants import PERFIS_USUARIO
 from repositories import cadastro_repo, usuario_repo
 from services import auth_service
-from ui.components import fmt_bool, fmt_datetime, get_session_user, mostrar_erro, render_header
+from ui.components import (
+    fmt_bool,
+    fmt_datetime,
+    get_session_user,
+    mostrar_erro,
+    notificar_sucesso,
+    render_header,
+)
 
 
 def render() -> None:
@@ -42,7 +49,7 @@ def render() -> None:
             with st.container(border=True):
                 st.markdown("#### Gerenciar Permissões de Acesso")
                 opcoes = {f"#{u['id']} - {u['nome']} ({u['email_google']})": u for u in usuarios}
-                sel = st.selectbox("Selecione o usuário", list(opcoes.keys()))
+                sel = st.selectbox("Selecione o usuário", list(opcoes.keys()), key="sel_admin_user")
                 alvo = opcoes[sel]
 
                 mec_opcoes = {"Nenhum vínculo": None} | {
@@ -52,31 +59,46 @@ def render() -> None:
                 mec_vals = list(mec_opcoes.values())
                 idx_mec = mec_vals.index(alvo["mecanico_id"]) if alvo["mecanico_id"] in mec_vals else 0
 
-                with st.form("form_edit_usuario", border=False):
+                # Key vinculada ao ID + estado atual garante que o form nunca retenha valores antigos
+                rev = st.session_state.get("user_perm_rev", 0)
+                form_key = f"form_edit_usuario_{alvo['id']}_{rev}"
+
+                with st.form(form_key, border=False):
                     c1, c2, c3 = st.columns([1.2, 2, 1.1], vertical_alignment="bottom")
                     perfil = c1.selectbox(
                         "Perfil RBAC",
                         list(PERFIS_USUARIO),
                         index=list(PERFIS_USUARIO).index(alvo["perfil"]),
+                        key=f"u_perfil_{alvo['id']}_{rev}",
                     )
-                    mec_label = c2.selectbox("Vincular Mecânico (se perfil MECANICO)", mec_labels, index=idx_mec)
+                    mec_label = c2.selectbox(
+                        "Vincular Mecânico (se perfil MECANICO)",
+                        mec_labels,
+                        index=idx_mec,
+                        key=f"u_mec_{alvo['id']}_{rev}",
+                    )
                     situacao = c3.selectbox(
                         "Situação",
                         ["Ativo", "Inativo"],
                         index=0 if alvo["ativo"] else 1,
+                        key=f"u_sit_{alvo['id']}_{rev}",
                     )
                     ativo = situacao == "Ativo"
 
                     if st.form_submit_button("Salvar Permissões", type="primary", icon=":material/save:"):
                         try:
-                            auth_service.atualizar_acesso_usuario(
-                                admin_user_id=user["id"],
-                                target_user_id=alvo["id"],
-                                perfil=perfil,
-                                mecanico_id=mec_opcoes[mec_label],
-                                ativo=ativo,
+                            with st.spinner("Salvando permissões no banco de dados..."):
+                                auth_service.atualizar_acesso_usuario(
+                                    admin_user_id=user["id"],
+                                    target_user_id=alvo["id"],
+                                    perfil=perfil,
+                                    mecanico_id=mec_opcoes[mec_label],
+                                    ativo=ativo,
+                                )
+                            st.session_state["user_perm_rev"] = rev + 1
+                            notificar_sucesso(
+                                f"Permissões de {alvo['nome']} atualizadas para {perfil} ({situacao})."
                             )
-                            st.success("Permissões atualizadas com sucesso.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)

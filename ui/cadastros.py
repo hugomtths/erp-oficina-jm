@@ -5,7 +5,14 @@ import streamlit as st
 
 from repositories import cadastro_repo
 from services import cadastro_service
-from ui.components import fmt_bool, fmt_moeda, get_session_user, mostrar_erro, render_header
+from ui.components import (
+    fmt_bool,
+    fmt_moeda,
+    get_session_user,
+    mostrar_erro,
+    notificar_sucesso,
+    render_header,
+)
 
 
 def _tab_clientes(usuario_id: int) -> None:
@@ -33,8 +40,18 @@ def _tab_clientes(usuario_id: int) -> None:
             with st.form("form_novo_cliente", clear_on_submit=True, border=False):
                 nome = st.text_input("Nome completo *")
                 c1, c2 = st.columns(2)
-                cpf_cnpj = c1.text_input("CPF ou CNPJ")
-                telefone = c2.text_input("Telefone / WhatsApp *")
+                cpf_cnpj = c1.text_input(
+                    "CPF ou CNPJ",
+                    max_chars=18,
+                    placeholder="000.000.000-00 ou 00.000.000/0001-00",
+                    help="Informe CPF (11 dígitos) ou CNPJ (14 dígitos) válido. A máscara é aplicada automaticamente.",
+                )
+                telefone = c2.text_input(
+                    "Telefone / WhatsApp *",
+                    max_chars=15,
+                    placeholder="(87) 99999-8888",
+                    help="Informe DDD + número com 10 (fixo) ou 11 dígitos (celular).",
+                )
                 email = st.text_input("E-mail")
                 endereco = st.text_input("Endereço")
                 obs = st.text_area("Observações", height=68)
@@ -49,7 +66,7 @@ def _tab_clientes(usuario_id: int) -> None:
                             endereco=endereco,
                             observacoes=obs,
                         )
-                        st.success("Cliente cadastrado com sucesso.")
+                        notificar_sucesso(f"Cliente '{nome.strip()}' cadastrado com sucesso.")
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)
@@ -63,11 +80,21 @@ def _tab_clientes(usuario_id: int) -> None:
                 opcoes = {f"#{c['id']} - {c['nome']}": c for c in todos_clientes}
                 sel = st.selectbox("Selecione o cliente", list(opcoes.keys()), key="sel_edit_cli")
                 atual = opcoes[sel]
-                with st.form("form_edit_cliente", border=False):
+                with st.form(f"form_edit_cliente_{atual['id']}", border=False):
                     nome = st.text_input("Nome *", value=atual["nome"])
                     c1, c2 = st.columns(2)
-                    cpf_cnpj = c1.text_input("CPF ou CNPJ", value=atual["cpf_cnpj"] or "")
-                    telefone = c2.text_input("Telefone *", value=atual["telefone"] or "")
+                    cpf_cnpj = c1.text_input(
+                        "CPF ou CNPJ",
+                        value=atual["cpf_cnpj"] or "",
+                        max_chars=18,
+                        placeholder="000.000.000-00 ou 00.000.000/0001-00",
+                    )
+                    telefone = c2.text_input(
+                        "Telefone *",
+                        value=atual["telefone"] or "",
+                        max_chars=15,
+                        placeholder="(87) 99999-8888",
+                    )
                     email = st.text_input("E-mail", value=atual["email"] or "")
                     endereco = st.text_input("Endereço", value=atual["endereco"] or "")
                     obs = st.text_area("Observações", value=atual["observacoes"] or "", height=68)
@@ -85,7 +112,7 @@ def _tab_clientes(usuario_id: int) -> None:
                                 observacoes=obs,
                                 ativo=ativo,
                             )
-                            st.success("Cliente atualizado com sucesso.")
+                            notificar_sucesso(f"Cliente '{nome.strip()}' atualizado com sucesso.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)
@@ -143,7 +170,7 @@ def _tab_motos(usuario_id: int) -> None:
                                 cor=cor,
                                 km_atual=int(km_atual),
                             )
-                            st.success("Moto cadastrada com sucesso.")
+                            notificar_sucesso("Moto cadastrada com sucesso.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)
@@ -165,7 +192,7 @@ def _tab_motos(usuario_id: int) -> None:
                 cli_labels = [f"#{c['id']} - {c['nome']}" for c in todos_clientes]
                 idx_cli = cli_ids.index(atual["cliente_id"]) if atual["cliente_id"] in cli_ids else 0
 
-                with st.form("form_edit_moto", border=False):
+                with st.form(f"form_edit_moto_{atual['id']}", border=False):
                     cli_idx = st.selectbox(
                         "Cliente proprietário *",
                         range(len(cli_labels)),
@@ -200,7 +227,7 @@ def _tab_motos(usuario_id: int) -> None:
                                 km_atual=int(km_atual),
                                 ativo=ativo,
                             )
-                            st.success("Moto atualizada com sucesso.")
+                            notificar_sucesso("Moto atualizada com sucesso.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)
@@ -232,9 +259,19 @@ def _tab_fornecedores(usuario_id: int) -> None:
                 razao = st.text_input("Razão Social *")
                 c1, c2 = st.columns(2)
                 fantasia = c1.text_input("Nome Fantasia")
-                cnpj = c2.text_input("CNPJ")
+                cnpj = c2.text_input(
+                    "CNPJ",
+                    max_chars=18,
+                    placeholder="00.000.000/0001-00",
+                    help="Informe um CNPJ válido com 14 dígitos.",
+                )
                 c3, c4 = st.columns(2)
-                telefone = c3.text_input("Telefone")
+                telefone = c3.text_input(
+                    "Telefone",
+                    max_chars=15,
+                    placeholder="(87) 3761-1020",
+                    help="Informe DDD + número com 10 ou 11 dígitos.",
+                )
                 email = c4.text_input("E-mail")
                 endereco = st.text_input("Endereço")
                 if st.form_submit_button("Cadastrar Fornecedor", type="primary", icon=":material/add:"):
@@ -248,7 +285,7 @@ def _tab_fornecedores(usuario_id: int) -> None:
                             email=email,
                             endereco=endereco,
                         )
-                        st.success("Fornecedor cadastrado com sucesso.")
+                        notificar_sucesso("Fornecedor cadastrado com sucesso.")
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)
@@ -262,13 +299,23 @@ def _tab_fornecedores(usuario_id: int) -> None:
                 opcoes = {f"#{f['id']} - {f['razao_social']}": f for f in todos}
                 sel = st.selectbox("Selecione o fornecedor", list(opcoes.keys()), key="sel_edit_forn")
                 atual = opcoes[sel]
-                with st.form("form_edit_fornecedor", border=False):
+                with st.form(f"form_edit_fornecedor_{atual['id']}", border=False):
                     razao = st.text_input("Razão Social *", value=atual["razao_social"])
                     c1, c2 = st.columns(2)
                     fantasia = c1.text_input("Nome Fantasia", value=atual["nome_fantasia"] or "")
-                    cnpj = c2.text_input("CNPJ", value=atual["cnpj"] or "")
+                    cnpj = c2.text_input(
+                        "CNPJ",
+                        value=atual["cnpj"] or "",
+                        max_chars=18,
+                        placeholder="00.000.000/0001-00",
+                    )
                     c3, c4 = st.columns(2)
-                    telefone = c3.text_input("Telefone", value=atual["telefone"] or "")
+                    telefone = c3.text_input(
+                        "Telefone",
+                        value=atual["telefone"] or "",
+                        max_chars=15,
+                        placeholder="(87) 3761-1020",
+                    )
                     email = c4.text_input("E-mail", value=atual["email"] or "")
                     endereco = st.text_input("Endereço", value=atual["endereco"] or "")
                     ativo = st.checkbox("Cadastro ativo", value=bool(atual["ativo"]))
@@ -285,7 +332,7 @@ def _tab_fornecedores(usuario_id: int) -> None:
                                 endereco=endereco,
                                 ativo=ativo,
                             )
-                            st.success("Fornecedor atualizado com sucesso.")
+                            notificar_sucesso("Fornecedor atualizado com sucesso.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)
@@ -371,9 +418,7 @@ def _tab_pecas(usuario_id: int) -> None:
                             unidade=unidade,
                             custo_medio_inicial=float(custo_inicial),
                         )
-                        st.success("Peça cadastrada com sucesso.")
-                        if alerta:
-                            st.warning(alerta, icon=":material/warning:")
+                        notificar_sucesso("Peça cadastrada com sucesso.", [alerta] if alerta else None)
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)
@@ -393,7 +438,7 @@ def _tab_pecas(usuario_id: int) -> None:
                 unidades = ["UN", "KIT", "PAR", "LT", "CX"]
                 idx_un = unidades.index(atual["unidade"]) if atual["unidade"] in unidades else 0
 
-                with st.form("form_edit_peca", border=False):
+                with st.form(f"form_edit_peca_{atual['id']}", border=False):
                     c1, c2 = st.columns(2)
                     sku = c1.text_input("SKU *", value=atual["sku"])
                     unidade = c2.selectbox("Unidade", unidades, index=idx_un)
@@ -433,9 +478,7 @@ def _tab_pecas(usuario_id: int) -> None:
                                 unidade=unidade,
                                 ativo=ativo,
                             )
-                            st.success("Peça atualizada com sucesso.")
-                            if alerta:
-                                st.warning(alerta, icon=":material/warning:")
+                            notificar_sucesso("Peça atualizada com sucesso.", [alerta] if alerta else None)
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)
@@ -477,7 +520,7 @@ def _tab_servicos(usuario_id: int) -> None:
                             tempo_estimado_min=int(tempo),
                             descricao=desc,
                         )
-                        st.success("Serviço cadastrado com sucesso.")
+                        notificar_sucesso("Serviço cadastrado com sucesso.")
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)
@@ -493,7 +536,7 @@ def _tab_servicos(usuario_id: int) -> None:
                 cat_ids = [c["id"] for c in categorias]
                 cat_nomes = [c["nome"] for c in categorias]
                 idx_cat = cat_ids.index(atual["categoria_id"]) if atual["categoria_id"] in cat_ids else 0
-                with st.form("form_edit_servico", border=False):
+                with st.form(f"form_edit_servico_{atual['id']}", border=False):
                     nome = st.text_input("Nome *", value=atual["nome"])
                     cat_idx = st.selectbox(
                         "Categoria *",
@@ -522,7 +565,7 @@ def _tab_servicos(usuario_id: int) -> None:
                                 descricao=desc,
                                 ativo=ativo,
                             )
-                            st.success("Serviço atualizado com sucesso.")
+                            notificar_sucesso("Serviço atualizado com sucesso.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)
@@ -548,7 +591,12 @@ def _tab_mecanicos(usuario_id: int) -> None:
             with st.form("form_novo_mecanico", clear_on_submit=True, border=False):
                 nome = st.text_input("Nome completo *")
                 c1, c2 = st.columns(2)
-                telefone = c1.text_input("Telefone")
+                telefone = c1.text_input(
+                    "Telefone",
+                    max_chars=15,
+                    placeholder="(87) 99999-8888",
+                    help="Informe DDD + número com 10 ou 11 dígitos.",
+                )
                 comissao = c2.number_input("Comissão (%)", min_value=0.0, max_value=100.0, value=10.0, step=1.0)
                 especialidade = st.text_input("Especialidade (ex.: Motor, Elétrica, Geral)")
                 if st.form_submit_button("Cadastrar Mecânico", type="primary", icon=":material/add:"):
@@ -560,7 +608,7 @@ def _tab_mecanicos(usuario_id: int) -> None:
                             especialidade=especialidade,
                             comissao_pct=float(comissao),
                         )
-                        st.success("Mecânico cadastrado com sucesso.")
+                        notificar_sucesso("Mecânico cadastrado com sucesso.")
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)
@@ -573,10 +621,15 @@ def _tab_mecanicos(usuario_id: int) -> None:
                 opcoes = {f"#{m['id']} - {m['nome']}": m for m in mecanicos}
                 sel = st.selectbox("Selecione o mecânico", list(opcoes.keys()), key="sel_edit_mec")
                 atual = opcoes[sel]
-                with st.form("form_edit_mecanico", border=False):
+                with st.form(f"form_edit_mecanico_{atual['id']}", border=False):
                     nome = st.text_input("Nome *", value=atual["nome"])
                     c1, c2 = st.columns(2)
-                    telefone = c1.text_input("Telefone", value=atual["telefone"] or "")
+                    telefone = c1.text_input(
+                        "Telefone",
+                        value=atual["telefone"] or "",
+                        max_chars=15,
+                        placeholder="(87) 99999-8888",
+                    )
                     comissao = c2.number_input(
                         "Comissão (%)", min_value=0.0, max_value=100.0, value=float(atual["comissao_pct"]), step=1.0
                     )
@@ -593,7 +646,7 @@ def _tab_mecanicos(usuario_id: int) -> None:
                                 comissao_pct=float(comissao),
                                 ativo=ativo,
                             )
-                            st.success("Mecânico atualizado com sucesso.")
+                            notificar_sucesso("Mecânico atualizado com sucesso.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)
@@ -620,7 +673,7 @@ def _tab_auxiliares(usuario_id: int) -> None:
                 if st.form_submit_button("Adicionar Conta", icon=":material/add:"):
                     try:
                         cadastro_service.criar_conta_financeira(usuario_id, nome, tipo, float(saldo_ini))
-                        st.success("Conta financeira adicionada.")
+                        notificar_sucesso("Conta financeira adicionada.")
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)
@@ -641,7 +694,7 @@ def _tab_auxiliares(usuario_id: int) -> None:
                 if st.form_submit_button("Adicionar Categoria", icon=":material/add:"):
                     try:
                         cadastro_service.criar_categoria_financeira(usuario_id, nome, tipo)
-                        st.success("Categoria financeira adicionada.")
+                        notificar_sucesso("Categoria financeira adicionada.")
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)
@@ -662,7 +715,7 @@ def _tab_auxiliares(usuario_id: int) -> None:
             if ci3.form_submit_button("Adicionar", icon=":material/add:", use_container_width=True):
                 try:
                     cadastro_service.criar_categoria_item(usuario_id, nome_ci, tipo_ci)
-                    st.success("Categoria de item adicionada.")
+                    notificar_sucesso("Categoria de item adicionada.")
                     st.rerun()
                 except Exception as exc:
                     mostrar_erro(exc)

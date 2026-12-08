@@ -11,6 +11,7 @@ from config.db import get_transaction
 from repositories import cadastro_repo
 from services.auth_service import registrar_auditoria
 from services.exceptions import RegraNegocioError
+from services.validators import validar_e_formatar_cpf_cnpj, validar_e_formatar_telefone
 
 
 def _clean_opt(value: str | None) -> str | None:
@@ -60,13 +61,14 @@ def salvar_cliente(
 ) -> dict[str, Any]:
     if not nome or not nome.strip():
         raise RegraNegocioError("O nome do cliente é obrigatório.")
-    if not telefone or not telefone.strip():
-        raise RegraNegocioError("O telefone do cliente é obrigatório.")
+
+    telefone_fmt = validar_e_formatar_telefone(telefone, obrigatorio=True)
+    doc_fmt = validar_e_formatar_cpf_cnpj(cpf_cnpj, permitir_cnpj=True, obrigatorio=False)
 
     payload = {
         "nome": nome.strip(),
-        "cpf_cnpj": _clean_opt(cpf_cnpj),
-        "telefone": telefone.strip(),
+        "cpf_cnpj": doc_fmt,
+        "telefone": telefone_fmt,
         "email": _clean_opt(email),
         "endereco": _clean_opt(endereco),
         "observacoes": _clean_opt(observacoes),
@@ -170,11 +172,14 @@ def salvar_fornecedor(
     if not razao_social or not razao_social.strip():
         raise RegraNegocioError("A razão social do fornecedor é obrigatória.")
 
+    cnpj_fmt = validar_e_formatar_cpf_cnpj(cnpj, somente_cnpj=True, obrigatorio=False)
+    telefone_fmt = validar_e_formatar_telefone(telefone, obrigatorio=False)
+
     payload = {
         "razao_social": razao_social.strip(),
         "nome_fantasia": _clean_opt(nome_fantasia),
-        "cnpj": _clean_opt(cnpj),
-        "telefone": _clean_opt(telefone),
+        "cnpj": cnpj_fmt,
+        "telefone": telefone_fmt,
         "email": _clean_opt(email),
         "endereco": _clean_opt(endereco),
         "ativo": bool(ativo),
@@ -342,9 +347,11 @@ def salvar_mecanico(
     if comissao_pct < 0 or comissao_pct > 100:
         raise RegraNegocioError("A comissão deve estar entre 0% e 100%.")
 
+    telefone_fmt = validar_e_formatar_telefone(telefone, obrigatorio=False)
+
     payload = {
         "nome": nome.strip(),
-        "telefone": _clean_opt(telefone),
+        "telefone": telefone_fmt,
         "especialidade": _clean_opt(especialidade),
         "comissao_pct": Decimal(str(round(comissao_pct, 2))),
         "ativo": bool(ativo),

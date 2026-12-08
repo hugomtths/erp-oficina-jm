@@ -13,7 +13,7 @@ from config.constants import (
 )
 from repositories import cadastro_repo, financeiro_repo
 from services import financeiro_service
-from ui.components import fmt_bool, fmt_data, fmt_moeda, get_session_user, mostrar_erro, render_header
+from ui.components import fmt_bool, fmt_data, fmt_moeda, get_session_user, mostrar_erro, notificar_sucesso, render_header
 
 
 def _tab_contas_pagar(usuario_id: int) -> None:
@@ -107,7 +107,7 @@ def _tab_contas_pagar(usuario_id: int) -> None:
                                 data_pagamento=dt_pg,
                                 valor_pago=float(val_pg),
                             )
-                            st.success(f"Título #{alvo['id']} liquidado e lançado no Fluxo de Caixa.")
+                            notificar_sucesso(f"Título #{alvo['id']} liquidado e lançado no Fluxo de Caixa.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)
@@ -143,7 +143,7 @@ def _tab_contas_pagar(usuario_id: int) -> None:
                             conta_financeira_id=conta_map[conta_sel],
                             forma_pagamento=forma,
                         )
-                        st.success("Despesa registrada com sucesso.")
+                        notificar_sucesso("Despesa registrada com sucesso.")
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)
@@ -239,7 +239,7 @@ def _tab_contas_receber(usuario_id: int) -> None:
                             data_recebimento=dt_rec,
                             valor_recebido=float(val_rec),
                         )
-                        st.success(f"Recebimento #{alvo['id']} confirmado e lançado no Fluxo de Caixa.")
+                        notificar_sucesso(f"Recebimento #{alvo['id']} confirmado e lançado no Fluxo de Caixa.")
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)
@@ -382,7 +382,7 @@ def _tab_conciliacao(usuario_id: int) -> None:
                             saldo_informado=float(saldo_inf),
                             observacao=obs,
                         )
-                        st.success(
+                        notificar_sucesso(
                             f"Conciliação #{res['id']} registrada ({res['status']}). "
                             f"{res['qtd_lancamentos']} lançamentos travados."
                         )

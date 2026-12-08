@@ -45,8 +45,26 @@ def mostrar_erro(exc: Exception) -> None:
         st.error(f"Erro inesperado ao processar a operação: {exc}", icon=":material/error:")
 
 
+def notificar_sucesso(mensagem: str, avisos: list[str] | None = None) -> None:
+    """Agenda confirmação persistente após st.rerun() (evita que o st.success desapareça)."""
+    st.session_state["flash_success"] = mensagem
+    if avisos:
+        st.session_state["flash_warnings"] = list(avisos)
+
+
+def exibir_notificacoes() -> None:
+    """Exibe mensagens de sucesso/aviso agendadas antes do último st.rerun()."""
+    msg = st.session_state.pop("flash_success", None)
+    if msg:
+        st.success(msg, icon=":material/check_circle:")
+        st.toast(msg, icon=":material/check_circle:")
+    avisos = st.session_state.pop("flash_warnings", None) or []
+    for aviso in avisos:
+        st.warning(aviso, icon=":material/warning:")
+
+
 def render_header(titulo: str, subtitulo: str) -> None:
-    """Renderiza cabeçalho limpo e consistente de página."""
+    """Renderiza cabeçalho limpo de página e exibe notificações pendentes pós-rerun."""
     st.markdown(
         f"""
         <div class="jm-page-header">
@@ -56,6 +74,7 @@ def render_header(titulo: str, subtitulo: str) -> None:
         """,
         unsafe_allow_html=True,
     )
+    exibir_notificacoes()
 
 
 def render_status_badge(status: str) -> str:

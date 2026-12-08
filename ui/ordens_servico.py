@@ -19,6 +19,7 @@ from ui.components import (
     fmt_moeda,
     get_session_user,
     mostrar_erro,
+    notificar_sucesso,
     render_header,
     render_status_badge,
 )
@@ -149,7 +150,7 @@ def _tab_abrir_os(user: dict) -> None:
                         eh_garantia=eh_garantia,
                         os_origem_garantia_id=os_orig_id,
                     )
-                    st.success(f"Ordem de Serviço {nova['numero_os']} aberta com sucesso.")
+                    notificar_sucesso(f"Ordem de Serviço {nova['numero_os']} aberta com sucesso.")
                     st.rerun()
                 except Exception as exc:
                     mostrar_erro(exc)
@@ -209,7 +210,7 @@ def _tab_gerenciar_os(user: dict) -> None:
             mec_ids = [None] + [m["id"] for m in mecanicos]
             idx_m = mec_ids.index(os_det["mecanico_id"]) if os_det["mecanico_id"] in mec_ids else 0
 
-            with st.form("form_edit_os_cab", border=False):
+            with st.form(f"form_edit_os_cab_{os_id}", border=False):
                 c1, c2 = st.columns(2)
                 mec_idx = c1.selectbox(
                     "Mecânico", range(len(mec_labels)), index=idx_m, format_func=lambda i: mec_labels[i]
@@ -231,7 +232,7 @@ def _tab_gerenciar_os(user: dict) -> None:
                             desconto=float(desc_val),
                             justificativa_desconto=just_desc,
                         )
-                        st.success("Dados da OS atualizados.")
+                        notificar_sucesso("Dados da OS atualizados.")
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)
@@ -271,7 +272,7 @@ def _tab_gerenciar_os(user: dict) -> None:
                                     quantidade=int(sqtd),
                                     valor_unitario=float(sval),
                                 )
-                                st.success("Serviço adicionado à OS.")
+                                notificar_sucesso("Serviço adicionado à OS.")
                                 st.rerun()
                             except Exception as exc:
                                 mostrar_erro(exc)
@@ -327,9 +328,7 @@ def _tab_gerenciar_os(user: dict) -> None:
                                     quantidade=int(pqtd),
                                     preco_unitario=float(pval),
                                 )
-                                st.success("Peça adicionada à OS.")
-                                if aviso:
-                                    st.warning(aviso, icon=":material/warning:")
+                                notificar_sucesso("Peça adicionada à OS.", [aviso] if aviso else None)
                                 st.rerun()
                             except Exception as exc:
                                 mostrar_erro(exc)
@@ -374,7 +373,7 @@ def _tab_gerenciar_os(user: dict) -> None:
                                 observacao=obs_ev,
                                 data_evento=dt_full,
                             )
-                            st.success(f"Status atualizado para {prox}.")
+                            notificar_sucesso(f"Status da OS atualizado para {prox}.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)
@@ -413,7 +412,7 @@ def _tab_gerenciar_os(user: dict) -> None:
                                 parcelas=int(parcelas),
                                 conta_financeira_id=conta_map[conta_sel],
                             )
-                            st.success(f"OS faturada. Venda {venda['numero_venda']} e financeiro gerados.")
+                            notificar_sucesso(f"OS faturada. Venda {venda['numero_venda']} e financeiro gerados.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)

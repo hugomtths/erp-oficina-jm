@@ -12,7 +12,7 @@ from config.constants import (
 )
 from repositories import cadastro_repo, venda_repo
 from services import venda_service
-from ui.components import fmt_data, fmt_moeda, get_session_user, mostrar_erro, render_header
+from ui.components import fmt_data, fmt_moeda, get_session_user, mostrar_erro, notificar_sucesso, render_header
 
 
 def _tab_nova_venda_balcao(user: dict) -> None:
@@ -126,12 +126,12 @@ def _tab_nova_venda_balcao(user: dict) -> None:
                     )
                     st.session_state["venda_carrinho"] = []
                     if confirmar:
-                        st.success(
+                        notificar_sucesso(
                             f"Venda {venda['numero_venda']} concluída ({fmt_moeda(venda['valor_liquido'])}). "
                             "Estoque baixado e financeiro atualizado."
                         )
                     else:
-                        st.success(f"Orçamento {venda['numero_venda']} salvo com sucesso.")
+                        notificar_sucesso(f"Orçamento {venda['numero_venda']} salvo com sucesso.")
                     st.rerun()
                 except Exception as exc:
                     mostrar_erro(exc)
@@ -239,7 +239,7 @@ def _tab_historico_vendas(user: dict) -> None:
                                 parcelas=int(parc),
                                 conta_financeira_id=conta_map[conta_sel],
                             )
-                            st.success(f"Orçamento {venda['numero_venda']} convertido em venda.")
+                            notificar_sucesso(f"Orçamento {venda['numero_venda']} convertido em venda.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)
@@ -251,7 +251,7 @@ def _tab_historico_vendas(user: dict) -> None:
                     if st.form_submit_button("Cancelar / Estornar", icon=":material/cancel:"):
                         try:
                             venda_service.cancelar_venda(user["id"], venda["id"], motivo)
-                            st.success(f"Venda {venda['numero_venda']} cancelada/estornada.")
+                            notificar_sucesso(f"Venda {venda['numero_venda']} cancelada/estornada.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)

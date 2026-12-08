@@ -8,7 +8,7 @@ import streamlit as st
 from config.constants import TIPOS_MOV_ESTOQUE
 from repositories import cadastro_repo, estoque_repo
 from services import auth_service, estoque_service
-from ui.components import fmt_data, fmt_moeda, get_session_user, mostrar_erro, render_header
+from ui.components import fmt_data, fmt_moeda, get_session_user, mostrar_erro, notificar_sucesso, render_header
 
 
 def _tab_posicao() -> None:
@@ -200,7 +200,7 @@ def _tab_inventario(user: dict) -> None:
                             observacao=obs,
                             contagens=contagens,
                         )
-                        st.success(
+                        notificar_sucesso(
                             f"Inventário #{res['inventario_id']} concluído. "
                             f"Itens conferidos: {res['total_itens']} | Ajustes gerados: {res['ajustes_gerados']}."
                         )
