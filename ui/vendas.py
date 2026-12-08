@@ -13,13 +13,13 @@ from config.constants import (
 from repositories import cadastro_repo, venda_repo
 from services import venda_service
 from ui.components import (
-    fmt_data,
     fmt_moeda,
     get_session_user,
     mostrar_erro,
     notificar_sucesso,
     render_header,
     render_paginated_dataframe,
+    to_date_col,
 )
 
 
@@ -186,7 +186,7 @@ def _tab_historico_vendas(user: dict) -> None:
             "valor_liquido",
         ]
     ].copy()
-    df["data_venda"] = df["data_venda"].apply(fmt_data)
+    df["data_venda"] = to_date_col(df["data_venda"])
     df["valor_liquido"] = df["valor_liquido"].apply(fmt_moeda)
     df["numero_os"] = df["numero_os"].fillna("-")
     df.columns = [

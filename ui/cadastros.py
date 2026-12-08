@@ -10,7 +10,6 @@ from ui.components import (
     fmt_bool,
     fmt_moeda,
     get_session_user,
-    inject_input_masks,
     mostrar_erro,
     notificar_sucesso,
     render_header,
@@ -506,11 +505,13 @@ def _tab_pecas(usuario_id: int) -> None:
                 marca = c3.text_input("Marca")
                 localizacao = c4.text_input("Localização no Estoque", value="PRAT-A1")
                 c5, c6, c7 = st.columns(3)
-                custo_inicial = c5.number_input("Custo Ref. (R$)", min_value=0.0, value=0.0, step=1.0)
-                preco_venda = c6.number_input("Preço Venda (R$) *", min_value=0.0, value=0.0, step=1.0)
+                custo_inicial = c5.number_input("Custo Ref. (R$)", min_value=0.0, value=None, placeholder="0,00", step=1.0)
+                preco_venda = c6.number_input("Preço Venda (R$) *", min_value=0.0, value=None, placeholder="0,00", step=1.0)
                 estoque_minimo = c7.number_input("Estoque Mínimo", min_value=0, value=5, step=1)
                 if st.form_submit_button("Cadastrar Peça", type="primary", icon=":material/add:"):
                     try:
+                        if preco_venda is None:
+                            raise ValueError("Informe o Preço de Venda da peça.")
                         _, alerta = cadastro_service.salvar_peca(
                             usuario_id=usuario_id,
                             sku=sku,
@@ -521,7 +522,7 @@ def _tab_pecas(usuario_id: int) -> None:
                             marca=marca,
                             localizacao_estoque=localizacao,
                             unidade=unidade,
-                            custo_medio_inicial=float(custo_inicial),
+                            custo_medio_inicial=float(custo_inicial or 0.0),
                         )
                         _reset_form("form_nova_peca")
                         notificar_sucesso("Peça cadastrada com sucesso.", [alerta] if alerta else None)
@@ -890,7 +891,6 @@ def render() -> None:
         "Cadastros Base",
         "Manutenção centralizada das entidades que alimentam operações, estoque, financeiro e análises gerenciais.",
     )
-    inject_input_masks()
 
     tabs = st.tabs(
         [

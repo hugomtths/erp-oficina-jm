@@ -14,6 +14,7 @@ from config.constants import (
 from repositories import cadastro_repo, os_repo
 from services import auth_service, os_service
 from ui.components import (
+    build_auto_column_config,
     fmt_bool,
     fmt_datetime,
     fmt_moeda,
@@ -23,6 +24,7 @@ from ui.components import (
     render_header,
     render_paginated_dataframe,
     render_status_badge,
+    to_datetime_local_col,
 )
 
 
@@ -73,7 +75,7 @@ def _tab_fila_os(user: dict) -> None:
             "valor_total",
         ]
     ].copy()
-    df["data_abertura"] = df["data_abertura"].apply(fmt_datetime)
+    df["data_abertura"] = to_datetime_local_col(df["data_abertura"])
     df["eh_garantia"] = df["eh_garantia"].apply(fmt_bool)
     df["valor_total"] = df["valor_total"].apply(fmt_moeda)
     df.columns = ["Número OS", "Status", "Abertura", "Cliente", "Placa", "Motocicleta", "Mecânico", "Garantia", "Total"]
@@ -427,10 +429,16 @@ def _tab_gerenciar_os(user: dict) -> None:
                 df_h = pd.DataFrame(historico)[
                     ["data_evento", "status_anterior", "status_novo", "usuario_nome", "observacao"]
                 ].copy()
-                df_h["data_evento"] = df_h["data_evento"].apply(fmt_datetime)
-                df_h = df_h.fillna("-")
+                df_h["data_evento"] = to_datetime_local_col(df_h["data_evento"])
+                df_h["status_anterior"] = df_h["status_anterior"].fillna("-")
+                df_h["observacao"] = df_h["observacao"].fillna("-")
                 df_h.columns = ["Data/Hora", "De", "Para", "Usuário", "Observação"]
-                st.dataframe(df_h, use_container_width=True, hide_index=True)
+                st.dataframe(
+                    df_h,
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config=build_auto_column_config(df_h),
+                )
 
     with c_comp:
         with st.container(border=True):

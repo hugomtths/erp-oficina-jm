@@ -64,13 +64,37 @@ def exibir_notificacoes() -> None:
         st.toast(aviso, icon=":material/warning:")
 
 
+def to_date_col(series: pd.Series) -> pd.Series:
+    """Converte série para datetime64[ns] preservando ordenação cronológica real (YYYY-MM-DD)."""
+    return pd.to_datetime(series, errors="coerce")
+
+
+def to_datetime_local_col(series: pd.Series, tz: str = "America/Recife") -> pd.Series:
+    """Converte TIMESTAMPTZ para horário local (naive) preservando ordenação cronológica real."""
+    dt = pd.to_datetime(series, errors="coerce", utc=True)
+    return dt.dt.tz_convert(tz).dt.tz_localize(None)
+
+
+def build_auto_column_config(df: pd.DataFrame) -> dict[str, Any]:
+    """Configura automaticamente colunas de Data e Data/Hora no padrão BR com ordenação cronológica."""
+    datetime_names = {"Data/Hora", "Abertura", "Último Acesso"}
+    date_names = {"Data", "Data Compra", "Recebimento", "Vencimento", "Pagamento", "Início", "Fim"}
+    config: dict[str, Any] = {}
+    for col in df.columns:
+        if col in datetime_names:
+            config[col] = st.column_config.DatetimeColumn(col, format="DD/MM/YYYY HH:mm")
+        elif col in date_names or pd.api.types.is_datetime64_any_dtype(df[col]):
+            config[col] = st.column_config.DateColumn(col, format="DD/MM/YYYY")
+    return config
+
+
 def render_paginated_dataframe(
     df: pd.DataFrame,
     key_prefix: str,
     default_page_size: int = 10,
     page_sizes: tuple[int, ...] = (10, 20, 50, 100),
 ) -> None:
-    """Renderiza dataframe com paginação limpa e controle de itens por página."""
+    """Renderiza dataframe com paginação limpa e ordenação cronológica real nas datas."""
     total_rows = len(df)
     if total_rows == 0:
         return
@@ -96,7 +120,13 @@ def render_paginated_dataframe(
     start_idx = (current_page - 1) * page_size
     end_idx = min(start_idx + page_size, total_rows)
 
-    st.dataframe(df.iloc[start_idx:end_idx], use_container_width=True, hide_index=True)
+    col_config = build_auto_column_config(df)
+    st.dataframe(
+        df.iloc[start_idx:end_idx],
+        use_container_width=True,
+        hide_index=True,
+        column_config=col_config or None,
+    )
 
     # Barra de paginação compacta (exibe controles completos se houver mais de 10 linhas)
     if total_rows <= min(page_sizes):
@@ -276,9 +306,38 @@ export default function(component) {
         });
     }
 
+    function attachAutoSelectNumber(input) {
+        if (input.dataset.jmNumBound === '1') return;
+        input.dataset.jmNumBound = '1';
+        let selectOnMouseUp = false;
+
+        input.addEventListener('focus', function() {
+            const val = (input.value || '').trim();
+            if (val === '0' || val === '0.00' || val === '0,00' || val === '0.0' || val !== '') {
+                selectOnMouseUp = true;
+                setTimeout(function() {
+                    try { input.select(); } catch (e) {}
+                }, 0);
+            }
+        });
+
+        input.addEventListener('mouseup', function(e) {
+            if (selectOnMouseUp) {
+                e.preventDefault();
+                selectOnMouseUp = false;
+                try { input.select(); } catch (err) {}
+            }
+        });
+    }
+
     function scanInputs() {
         const inputs = document.querySelectorAll('input');
         inputs.forEach(function(inp) {
+            const type = (inp.getAttribute('type') || '').toLowerCase();
+            if (type === 'number') {
+                attachAutoSelectNumber(inp);
+                return;
+            }
             const ph = (inp.getAttribute('placeholder') || '').trim();
             if (ph === '(87) 99999-8888' || ph === '(87) 3761-1020') {
                 attachMask(inp, formatPhone, true);

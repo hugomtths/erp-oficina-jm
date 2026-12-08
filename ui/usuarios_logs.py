@@ -9,12 +9,12 @@ from services import auth_service
 from ui.components import (
     aplicar_ordenacao_nome,
     fmt_bool,
-    fmt_datetime,
     get_session_user,
     mostrar_erro,
     notificar_sucesso,
     render_header,
     render_paginated_dataframe,
+    to_datetime_local_col,
 )
 
 
@@ -45,7 +45,7 @@ def render() -> None:
                     ["nome", "email_google", "perfil", "mecanico_nome", "ativo", "ultimo_login_at"]
                 ].copy()
                 df["ativo"] = df["ativo"].apply(fmt_bool)
-                df["ultimo_login_at"] = df["ultimo_login_at"].apply(fmt_datetime)
+                df["ultimo_login_at"] = to_datetime_local_col(df["ultimo_login_at"])
                 df["mecanico_nome"] = df["mecanico_nome"].fillna("-")
                 df.columns = ["Nome", "E-mail Google", "Perfil", "Mecânico Vinculado", "Ativo", "Último Acesso"]
                 df = aplicar_ordenacao_nome(df, "Nome", ordem_u)
@@ -117,7 +117,7 @@ def render() -> None:
                 df_l = pd.DataFrame(logs)[
                     ["created_at", "usuario_nome", "modulo", "entidade", "acao", "payload_json"]
                 ].copy()
-                df_l["created_at"] = df_l["created_at"].apply(fmt_datetime)
+                df_l["created_at"] = to_datetime_local_col(df_l["created_at"])
                 df_l["payload_json"] = df_l["payload_json"].apply(lambda x: str(x) if x is not None else "-")
                 df_l.columns = ["Data/Hora", "Usuário", "Módulo", "Entidade", "Ação", "Detalhes"]
                 render_paginated_dataframe(df_l, key_prefix="audit_logs", default_page_size=20)

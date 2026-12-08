@@ -25,6 +25,7 @@ from ui import (
     usuarios_logs,
     vendas,
 )
+from ui.components import inject_input_masks
 from ui.styles import inject_login_styles, inject_styles
 
 st.set_page_config(
@@ -193,6 +194,7 @@ def main() -> None:
         return
 
     inject_styles()
+    inject_input_masks()
     user = _sync_session_user()
 
     with st.sidebar:

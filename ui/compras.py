@@ -16,6 +16,7 @@ from ui.components import (
     notificar_sucesso,
     render_header,
     render_paginated_dataframe,
+    to_date_col,
 )
 
 
@@ -150,8 +151,8 @@ def _tab_historico_compras(usuario_id: int) -> None:
             "valor_total",
         ]
     ].copy()
-    df["data_compra"] = df["data_compra"].apply(fmt_data)
-    df["data_recebimento"] = df["data_recebimento"].apply(fmt_data)
+    df["data_compra"] = to_date_col(df["data_compra"])
+    df["data_recebimento"] = to_date_col(df["data_recebimento"])
     df["valor_total"] = df["valor_total"].apply(fmt_moeda)
     df["numero_nf"] = df["numero_nf"].fillna("-")
     df.columns = [

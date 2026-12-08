@@ -10,13 +10,13 @@ from repositories import cadastro_repo, estoque_repo
 from services import auth_service, estoque_service
 from ui.components import (
     aplicar_ordenacao_nome,
-    fmt_data,
     fmt_moeda,
     get_session_user,
     mostrar_erro,
     notificar_sucesso,
     render_header,
     render_paginated_dataframe,
+    to_date_col,
 )
 
 
@@ -127,7 +127,7 @@ def _tab_extrato() -> None:
             "motivo",
         ]
     ].copy()
-    df["data_movimento"] = df["data_movimento"].apply(fmt_data)
+    df["data_movimento"] = to_date_col(df["data_movimento"])
     df["custo_unitario_momento"] = df["custo_unitario_momento"].apply(fmt_moeda)
     df.columns = [
         "Data",
@@ -224,7 +224,7 @@ def _tab_inventario(user: dict) -> None:
             df_i = pd.DataFrame(invs)[
                 ["data_inventario", "usuario_nome", "total_itens", "itens_com_divergencia", "observacao"]
             ].copy()
-            df_i["data_inventario"] = df_i["data_inventario"].apply(fmt_data)
+            df_i["data_inventario"] = to_date_col(df_i["data_inventario"])
             df_i.columns = ["Data", "Responsável", "Itens Conferidos", "Divergências", "Observação"]
             render_paginated_dataframe(df_i, key_prefix="est_inventarios")
         else:

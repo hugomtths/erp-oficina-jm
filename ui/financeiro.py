@@ -22,6 +22,7 @@ from ui.components import (
     notificar_sucesso,
     render_header,
     render_paginated_dataframe,
+    to_date_col,
 )
 
 
@@ -62,8 +63,8 @@ def _tab_contas_pagar(usuario_id: int) -> None:
                 "valor_pago",
             ]
         ].copy()
-        df["data_vencimento"] = df["data_vencimento"].apply(fmt_data)
-        df["data_pagamento"] = df["data_pagamento"].apply(fmt_data)
+        df["data_vencimento"] = to_date_col(df["data_vencimento"])
+        df["data_pagamento"] = to_date_col(df["data_pagamento"])
         df["valor_original"] = df["valor_original"].apply(fmt_moeda)
         df["valor_pago"] = df["valor_pago"].apply(fmt_moeda)
         df.columns = [
@@ -199,8 +200,8 @@ def _tab_contas_receber(usuario_id: int) -> None:
                 "valor_recebido",
             ]
         ].copy()
-        df["data_vencimento"] = df["data_vencimento"].apply(fmt_data)
-        df["data_recebimento"] = df["data_recebimento"].apply(fmt_data)
+        df["data_vencimento"] = to_date_col(df["data_vencimento"])
+        df["data_recebimento"] = to_date_col(df["data_recebimento"])
         df["valor_original"] = df["valor_original"].apply(fmt_moeda)
         df["valor_recebido"] = df["valor_recebido"].apply(fmt_moeda)
         df.columns = [
@@ -303,7 +304,7 @@ def _tab_fluxo_caixa() -> None:
             "usuario_nome",
         ]
     ].copy()
-    df["data_movimento"] = df["data_movimento"].apply(fmt_data)
+    df["data_movimento"] = to_date_col(df["data_movimento"])
     df["valor"] = df["valor"].apply(fmt_moeda)
     df["conciliado"] = df["conciliado"].apply(fmt_bool)
     df.columns = [
@@ -414,12 +415,12 @@ def _tab_conciliacao(usuario_id: int) -> None:
                     "observacao",
                 ]
             ].copy()
-            df_c["data_inicio"] = df_c["data_inicio"].apply(fmt_data)
-            df_c["data_fim"] = df_c["data_fim"].apply(fmt_data)
+            df_c["data_inicio"] = to_date_col(df_c["data_inicio"])
+            df_c["data_fim"] = to_date_col(df_c["data_fim"])
             df_c["saldo_sistema"] = df_c["saldo_sistema"].apply(fmt_moeda)
             df_c["saldo_informado"] = df_c["saldo_informado"].apply(fmt_moeda)
             df_c["diferenca"] = df_c["diferenca"].apply(fmt_moeda)
-            df_c = df_c.fillna("-")
+            df_c["observacao"] = df_c["observacao"].fillna("-")
             df_c.columns = [
                 "Conta",
                 "Início",
