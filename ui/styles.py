@@ -30,178 +30,255 @@ _LOGIN_BG_SVG = """<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900
 </svg>"""
 LOGIN_BG_SVG_DATA_URI = "data:image/svg+xml," + urllib.parse.quote(_LOGIN_BG_SVG)
 
+# Versão vertical do mesmo fundo geométrico azul royal otimizada para a sidebar
+_SIDEBAR_BG_SVG = """<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 900' preserveAspectRatio='xMidYMid slice'>
+  <rect width='360' height='900' fill='#2148C0'/>
+  <path d='M120,0 C175,130 285,180 310,330 C330,450 230,545 275,685 C300,765 330,835 360,900 L360,0 Z' fill='#264ECA'/>
+  <path d='M210,0 C255,95 315,135 360,190 L360,0 Z' fill='#2A53D1' opacity='0.55'/>
+  <circle cx='0' cy='900' r='260' fill='#264ECA'/>
+  <circle cx='0' cy='900' r='185' fill='#2148C0'/>
+  <circle cx='0' cy='900' r='110' fill='#2850CE'/>
+</svg>"""
+SIDEBAR_BG_SVG_DATA_URI = "data:image/svg+xml," + urllib.parse.quote(_SIDEBAR_BG_SVG)
 
-CUSTOM_CSS = """
+
+CUSTOM_CSS = f"""
 <style>
     /* Layout principal com respiro abaixo do header fixo do Streamlit */
-    .block-container {
+    .block-container {{
         padding-top: 4rem !important;
         padding-bottom: 2.5rem;
         max-width: 1380px;
-    }
+    }}
 
     /* Tipografia mais nítida */
-    h1 {
+    h1 {{
         font-size: 1.75rem !important;
         font-weight: 700 !important;
         letter-spacing: -0.02em;
         color: #0F172A;
         margin-bottom: 0.2rem !important;
-    }
-    h2 {
+    }}
+    h2 {{
         font-size: 1.25rem !important;
         font-weight: 600 !important;
         color: #0F172A;
-    }
-    h3 {
+    }}
+    h3 {{
         font-size: 1.05rem !important;
         font-weight: 600 !important;
         color: #1E293B;
-    }
+    }}
 
-    /* Sidebar limpa com borda sutil */
-    section[data-testid="stSidebar"] {
-        background-color: #FFFFFF;
-        border-right: 1px solid #E2E8F0;
-    }
+    /* Sidebar com o fundo geométrico azul royal da tela de login */
+    section[data-testid="stSidebar"] {{
+        background-color: #2148C0 !important;
+        background-image: url("{SIDEBAR_BG_SVG_DATA_URI}") !important;
+        background-size: cover !important;
+        background-position: center bottom !important;
+        background-repeat: no-repeat !important;
+        border-right: 1px solid rgba(15, 23, 42, 0.12) !important;
+    }}
+    section[data-testid="stSidebar"] > div:first-child {{
+        background: transparent !important;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button,
+    section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button {{
+        color: #FFFFFF !important;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] svg,
+    section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] svg,
+    section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] span {{
+        color: #FFFFFF !important;
+        fill: #FFFFFF !important;
+    }}
+
+    /* Navegação interna da sidebar em alto contraste branco */
+    section[data-testid="stSidebar"] [data-testid="stNavSectionHeader"] {{
+        color: rgba(255, 255, 255, 0.72) !important;
+        font-size: 0.74rem !important;
+        font-weight: 600 !important;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] {{
+        color: rgba(255, 255, 255, 0.92) !important;
+        border-radius: 8px !important;
+        transition: background-color 0.15s ease;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] span,
+    section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] p,
+    section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] svg {{
+        color: rgba(255, 255, 255, 0.92) !important;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"]:hover {{
+        background-color: rgba(255, 255, 255, 0.15) !important;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] {{
+        background-color: rgba(255, 255, 255, 0.22) !important;
+        font-weight: 600 !important;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] span {{
+        color: #FFFFFF !important;
+        font-weight: 600 !important;
+    }}
+    section[data-testid="stSidebar"] [data-testid="stSidebarNavSeparator"] {{
+        border-color: rgba(255, 255, 255, 0.18) !important;
+    }}
+
+    /* Botão Sair dentro da sidebar azul */
+    section[data-testid="stSidebar"] button[kind="secondary"] {{
+        background-color: rgba(255, 255, 255, 0.14) !important;
+        color: #FFFFFF !important;
+        border: 1px solid rgba(255, 255, 255, 0.28) !important;
+        border-radius: 8px !important;
+    }}
+    section[data-testid="stSidebar"] button[kind="secondary"]:hover {{
+        background-color: rgba(255, 255, 255, 0.24) !important;
+        border-color: rgba(255, 255, 255, 0.45) !important;
+    }}
+    section[data-testid="stSidebar"] button[kind="secondary"] p,
+    section[data-testid="stSidebar"] button[kind="secondary"] span {{
+        color: #FFFFFF !important;
+    }}
 
     /* Cards de KPI / métricas */
-    div[data-testid="stMetric"] {
+    div[data-testid="stMetric"] {{
         background-color: #FFFFFF;
         border: 1px solid #E2E8F0;
         border-radius: 10px;
         padding: 14px 18px;
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    }
-    div[data-testid="stMetric"] label {
+    }}
+    div[data-testid="stMetric"] label {{
         color: #64748B !important;
         font-size: 0.82rem !important;
         font-weight: 500 !important;
-    }
-    div[data-testid="stMetricValue"] {
+    }}
+    div[data-testid="stMetricValue"] {{
         color: #0F172A !important;
         font-size: 1.45rem !important;
         font-weight: 700 !important;
-    }
+    }}
 
     /* Containers com borda como cards brancos */
-    div[data-testid="stVerticalBlockBorderWrapper"] {
+    div[data-testid="stVerticalBlockBorderWrapper"] {{
         background-color: #FFFFFF;
         border-color: #E2E8F0 !important;
         border-radius: 10px !important;
-    }
+    }}
 
     /* Formulários com acabamento suave */
-    div[data-testid="stForm"] {
+    div[data-testid="stForm"] {{
         background-color: #FFFFFF;
         border: 1px solid #E2E8F0;
         border-radius: 10px;
         padding: 1.1rem 1.25rem;
-    }
+    }}
 
     /* Abas limpas */
-    button[data-baseweb="tab"] {
+    button[data-baseweb="tab"] {{
         font-weight: 500 !important;
         padding-left: 0.9rem !important;
         padding-right: 0.9rem !important;
-    }
+    }}
 
     /* Expanders sutis */
-    div[data-testid="stExpander"] {
+    div[data-testid="stExpander"] {{
         background-color: #FFFFFF;
         border: 1px solid #E2E8F0;
         border-radius: 10px;
-    }
+    }}
 
     /* Tabelas com borda suave */
-    div[data-testid="stDataFrame"] {
+    div[data-testid="stDataFrame"] {{
         border: 1px solid #E2E8F0;
         border-radius: 8px;
         overflow: hidden;
-    }
+    }}
 
-    /* Card de marca na sidebar */
-    .jm-brand {
+    /* Card de marca na sidebar azul */
+    .jm-brand {{
         padding: 0.25rem 0 0.75rem 0;
-        border-bottom: 1px solid #E2E8F0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.20);
         margin-bottom: 0.75rem;
-    }
-    .jm-brand-title {
-        font-size: 1.15rem;
+    }}
+    .jm-brand-title {{
+        font-size: 1.2rem;
         font-weight: 700;
-        color: #2148C0;
+        color: #FFFFFF;
         letter-spacing: -0.01em;
-    }
-    .jm-brand-sub {
+    }}
+    .jm-brand-sub {{
         font-size: 0.78rem;
-        color: #64748B;
+        color: rgba(255, 255, 255, 0.78);
         margin-top: 2px;
-    }
+    }}
 
-    /* Card de perfil na sidebar */
-    .jm-user-card {
-        background-color: #F8FAFC;
-        border: 1px solid #E2E8F0;
+    /* Card de perfil na sidebar azul */
+    .jm-user-card {{
+        background-color: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
         border-radius: 8px;
         padding: 10px 12px;
-        margin-bottom: 0.6rem;
-    }
-    .jm-user-name {
+        margin-bottom: 0.65rem;
+    }}
+    .jm-user-name {{
         font-size: 0.9rem;
         font-weight: 600;
-        color: #0F172A;
+        color: #FFFFFF;
         margin-bottom: 2px;
-    }
-    .jm-user-email {
+    }}
+    .jm-user-email {{
         font-size: 0.76rem;
-        color: #64748B;
+        color: rgba(255, 255, 255, 0.80);
         word-break: break-all;
-    }
-    .jm-role-pill {
+    }}
+    .jm-role-pill {{
         display: inline-block;
         margin-top: 6px;
-        padding: 2px 8px;
+        padding: 2px 9px;
         border-radius: 999px;
         font-size: 0.72rem;
         font-weight: 600;
-        background-color: #DBEAFE;
-        color: #1E40AF;
-    }
+        background-color: rgba(255, 255, 255, 0.22);
+        color: #FFFFFF;
+    }}
 
     /* Cabeçalho de página */
-    .jm-page-header {
+    .jm-page-header {{
         margin-top: 0.25rem;
         margin-bottom: 1.15rem;
         padding-bottom: 0.85rem;
         border-bottom: 1px solid #E2E8F0;
-    }
-    .jm-page-title {
+    }}
+    .jm-page-title {{
         font-size: 1.6rem;
         font-weight: 700;
         color: #0F172A;
         letter-spacing: -0.02em;
         line-height: 1.3;
-    }
-    .jm-page-subtitle {
+    }}
+    .jm-page-subtitle {{
         font-size: 0.9rem;
         color: #64748B;
         margin-top: 4px;
-    }
+    }}
 
     /* Badges semânticos */
-    .jm-badge {
+    .jm-badge {{
         display: inline-block;
         padding: 2px 10px;
         border-radius: 999px;
         font-size: 0.76rem;
         font-weight: 600;
         letter-spacing: 0.01em;
-    }
-    .jm-badge-ok { background-color: #DCFCE7; color: #166534; }
-    .jm-badge-warn { background-color: #FEF3C7; color: #92400E; }
-    .jm-badge-danger { background-color: #FEE2E2; color: #991B1B; }
-    .jm-badge-info { background-color: #DBEAFE; color: #1E40AF; }
-    .jm-badge-neutral { background-color: #F1F5F9; color: #475569; }
+    }}
+    .jm-badge-ok {{ background-color: #DCFCE7; color: #166534; }}
+    .jm-badge-warn {{ background-color: #FEF3C7; color: #92400E; }}
+    .jm-badge-danger {{ background-color: #FEE2E2; color: #991B1B; }}
+    .jm-badge-info {{ background-color: #DBEAFE; color: #1E40AF; }}
+    .jm-badge-neutral {{ background-color: #F1F5F9; color: #475569; }}
 </style>
 """
 
