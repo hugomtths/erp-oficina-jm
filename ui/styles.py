@@ -71,7 +71,8 @@ CUSTOM_CSS = f"""
     }}
 
     /* Sidebar com o fundo geométrico azul royal da tela de login */
-    section[data-testid="stSidebar"] {{
+    section[data-testid="stSidebar"],
+    section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
         background-color: #2148C0 !important;
         background-image: url("{SIDEBAR_BG_SVG_DATA_URI}") !important;
         background-size: cover !important;
@@ -79,8 +80,12 @@ CUSTOM_CSS = f"""
         background-repeat: no-repeat !important;
         border-right: 1px solid rgba(15, 23, 42, 0.12) !important;
     }}
-    section[data-testid="stSidebar"] > div:first-child {{
+    section[data-testid="stSidebar"] > div,
+    section[data-testid="stSidebar"] [data-testid="stSidebarHeader"],
+    section[data-testid="stSidebar"] [data-testid="stSidebarNav"],
+    section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{
         background: transparent !important;
+        background-color: transparent !important;
     }}
     section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] button,
     section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button {{
@@ -285,7 +290,7 @@ CUSTOM_CSS = f"""
 
 def inject_styles() -> None:
     """Injeta a folha de estilos customizada do ERP."""
-    st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+    st.html(CUSTOM_CSS)
 
 
 def inject_login_styles() -> None:
@@ -440,4 +445,4 @@ def inject_login_styles() -> None:
         }}
     </style>
     """
-    st.markdown(login_css, unsafe_allow_html=True)
+    st.html(login_css)
