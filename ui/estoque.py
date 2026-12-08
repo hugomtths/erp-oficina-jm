@@ -12,14 +12,14 @@ from ui.components import fmt_data, fmt_moeda, get_session_user, mostrar_erro, r
 
 
 def _tab_posicao() -> None:
-    st.subheader("Posição Atual e Alertas de Reposição")
     categorias = cadastro_repo.list_categorias_item(tipo="PECA")
 
-    f1, f2, f3 = st.columns([2, 2, 1.5])
-    busca = f1.text_input("Buscar (SKU, nome ou localização)", key="est_busca")
-    cat_opcoes = {"Todas as categorias": None} | {c["nome"]: c["id"] for c in categorias}
-    cat_sel = f2.selectbox("Categoria", list(cat_opcoes.keys()), key="est_cat")
-    status_sel = f3.selectbox("Status", ["TODOS", "CRITICO", "ATENCAO", "OK"], key="est_status")
+    with st.container(border=True):
+        f1, f2, f3 = st.columns([2.4, 2, 1.4])
+        busca = f1.text_input("Buscar peça (SKU, nome ou localização)", key="est_busca")
+        cat_opcoes = {"Todas as categorias": None} | {c["nome"]: c["id"] for c in categorias}
+        cat_sel = f2.selectbox("Categoria", list(cat_opcoes.keys()), key="est_cat")
+        status_sel = f3.selectbox("Situação", ["TODOS", "CRITICO", "ATENCAO", "OK"], key="est_status")
 
     itens = estoque_repo.list_posicao_estoque(
         categoria_id=cat_opcoes[cat_sel],
@@ -33,11 +33,12 @@ def _tab_posicao() -> None:
     valor_total = sum(float(i["valor_imobilizado"]) for i in itens)
 
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Peças Filtradas", total_itens)
-    m2.metric("Em Ruptura (CRÍTICO)", criticos)
-    m3.metric("Abaixo do Mínimo (ATENÇÃO)", atencao)
-    m4.metric("Valor Imobilizado (Custo)", fmt_moeda(valor_total))
+    m1.metric("Peças Listadas", total_itens)
+    m2.metric("Em Ruptura (Crítico)", criticos)
+    m3.metric("Abaixo do Mínimo", atencao)
+    m4.metric("Capital Imobilizado", fmt_moeda(valor_total))
 
+    st.markdown("<div style='height: 0.4rem;'></div>", unsafe_allow_html=True)
     if not itens:
         st.info("Nenhuma peça encontrada com os filtros selecionados.")
         return
@@ -61,19 +62,32 @@ def _tab_posicao() -> None:
     df["preco_venda"] = df["preco_venda"].apply(fmt_moeda)
     df["valor_imobilizado"] = df["valor_imobilizado"].apply(fmt_moeda)
     df["margem_pct"] = df["margem_pct"].apply(lambda x: f"{float(x):.1f}%")
+    df.columns = [
+        "SKU",
+        "Peça",
+        "Categoria",
+        "Localização",
+        "Saldo Atual",
+        "Mínimo",
+        "Custo Médio",
+        "Preço Venda",
+        "Margem",
+        "Valor Estoque",
+        "Situação",
+    ]
     st.dataframe(df, use_container_width=True, hide_index=True)
 
 
 def _tab_extrato() -> None:
-    st.subheader("Extrato de Movimentações (Histórico Imutável)")
     pecas = cadastro_repo.list_pecas(somente_ativos=False)
 
-    f1, f2, f3, f4 = st.columns([2.5, 1.5, 1.2, 1.2])
-    peca_opcoes = {"Todas as peças": None} | {f"{p['sku']} - {p['nome']}": p["id"] for p in pecas}
-    peca_sel = f1.selectbox("Peça", list(peca_opcoes.keys()), key="ext_peca")
-    tipo_sel = f2.selectbox("Tipo de Movimento", ["TODOS", *TIPOS_MOV_ESTOQUE], key="ext_tipo")
-    dt_ini = f3.date_input("De", value=date.today() - timedelta(days=90), key="ext_ini")
-    dt_fim = f4.date_input("Até", value=date.today(), key="ext_fim")
+    with st.container(border=True):
+        f1, f2, f3, f4 = st.columns([2.5, 1.5, 1.2, 1.2])
+        peca_opcoes = {"Todas as peças": None} | {f"{p['sku']} - {p['nome']}": p["id"] for p in pecas}
+        peca_sel = f1.selectbox("Peça", list(peca_opcoes.keys()), key="ext_peca")
+        tipo_sel = f2.selectbox("Tipo de Movimento", ["TODOS", *TIPOS_MOV_ESTOQUE], key="ext_tipo")
+        dt_ini = f3.date_input("De", value=date.today() - timedelta(days=180), key="ext_ini")
+        dt_fim = f4.date_input("Até", value=date.today(), key="ext_fim")
 
     movs = estoque_repo.list_movimentacoes(
         peca_id=peca_opcoes[peca_sel],
@@ -105,95 +119,118 @@ def _tab_extrato() -> None:
     ].copy()
     df["data_movimento"] = df["data_movimento"].apply(fmt_data)
     df["custo_unitario_momento"] = df["custo_unitario_momento"].apply(fmt_moeda)
+    df.columns = [
+        "ID",
+        "Data",
+        "SKU",
+        "Peça",
+        "Tipo",
+        "Direção",
+        "Qtd",
+        "Saldo Ant.",
+        "Saldo Pós",
+        "Custo Unit.",
+        "Origem",
+        "Orig. ID",
+        "Usuário",
+        "Motivo",
+    ]
     st.dataframe(df, use_container_width=True, hide_index=True)
 
 
 def _tab_inventario(user: dict) -> None:
-    st.subheader("Inventário Físico e Ajuste Controlado")
     if not auth_service.has_permission(user["perfil"], "estoque_inventario"):
-        st.warning("Apenas usuários com perfil ADMIN podem realizar ajustes de inventário.")
+        st.warning("Apenas usuários com perfil ADMIN podem realizar ajustes de inventário.", icon=":material/lock:")
         return
 
     st.caption(
-        "Use esta tela para conferência física de estoque ou implantação de saldo inicial auditado. "
-        "Toda diferença gera automaticamente um movimento `AJUSTE_INVENTARIO` rastreado."
+        "Conferência física de estoque com ajuste rastreado. Toda divergência gera automaticamente "
+        "um registro imutável de `AJUSTE_INVENTARIO`."
     )
 
     pecas = cadastro_repo.list_pecas(somente_ativos=True)
     if not pecas:
-        st.info("Cadastre peças primeiro no módulo Cadastros.")
+        st.info("Cadastre peças primeiro no módulo Cadastros Base.")
         return
 
-    opcoes = {f"{p['sku']} - {p['nome']} (Sistema: {p['estoque_atual']})": p for p in pecas}
-    selecionadas = st.multiselect(
-        "Selecione as peças conferidas neste inventário",
-        list(opcoes.keys()),
-        key="inv_pecas_sel",
-    )
+    with st.container(border=True):
+        st.markdown("#### Nova Conferência de Inventário")
+        opcoes = {f"{p['sku']} - {p['nome']} (Saldo atual: {p['estoque_atual']})": p for p in pecas}
+        selecionadas = st.multiselect(
+            "Selecione as peças conferidas",
+            list(opcoes.keys()),
+            key="inv_pecas_sel",
+        )
 
-    if selecionadas:
-        with st.form("form_inventario"):
-            c1, c2 = st.columns([1, 3])
-            dt_inv = c1.date_input("Data do Inventário", value=date.today())
-            obs = c2.text_input(
-                "Justificativa / Observação obrigatória *",
-                placeholder="Ex.: Contagem mensal prateleira A / Saldo inicial de implantação",
-            )
-
-            st.markdown("**Informe a quantidade física contada para cada peça:**")
-            contagens = []
-            for label in selecionadas:
-                peca = opcoes[label]
-                col_a, col_b, col_c = st.columns([3, 1.2, 1.5])
-                col_a.markdown(f"**{peca['sku']}** — {peca['nome']} (`{peca['localizacao_estoque']}`)")
-                col_b.caption(f"Sistema: **{peca['estoque_atual']}**")
-                qtd_contada = col_c.number_input(
-                    "Contado",
-                    min_value=0,
-                    value=int(peca["estoque_atual"]),
-                    step=1,
-                    key=f"inv_qtd_{peca['id']}",
-                    label_visibility="collapsed",
+        if selecionadas:
+            with st.form("form_inventario", border=False):
+                c1, c2 = st.columns([1.2, 3])
+                dt_inv = c1.date_input("Data do Inventário", value=date.today())
+                obs = c2.text_input(
+                    "Justificativa / Observação obrigatória *",
+                    placeholder="Ex.: Contagem mensal prateleira A",
                 )
-                contagens.append({"peca_id": peca["id"], "saldo_contado": int(qtd_contada)})
 
-            if st.form_submit_button("Confirmar Inventário e Gerar Ajustes", type="primary"):
-                try:
-                    res = estoque_service.registrar_inventario(
-                        usuario_id=user["id"],
-                        data_inventario=dt_inv,
-                        observacao=obs,
-                        contagens=contagens,
+                st.markdown("**Quantidade física contada por peça**")
+                contagens = []
+                for label in selecionadas:
+                    peca = opcoes[label]
+                    col_a, col_b, col_c = st.columns([3, 1.2, 1.5])
+                    col_a.markdown(f"**{peca['sku']}** — {peca['nome']} (`{peca['localizacao_estoque']}`)")
+                    col_b.caption(f"Sistema: **{peca['estoque_atual']}**")
+                    qtd_contada = col_c.number_input(
+                        "Contado",
+                        min_value=0,
+                        value=int(peca["estoque_atual"]),
+                        step=1,
+                        key=f"inv_qtd_{peca['id']}",
+                        label_visibility="collapsed",
                     )
-                    st.success(
-                        f"Inventário #{res['inventario_id']} concluído! "
-                        f"Itens conferidos: {res['total_itens']} | Ajustes gerados: {res['ajustes_gerados']}."
-                    )
-                    st.rerun()
-                except Exception as exc:
-                    mostrar_erro(exc)
+                    contagens.append({"peca_id": peca["id"], "saldo_contado": int(qtd_contada)})
 
-    st.divider()
-    st.markdown("**Histórico de Inventários Realizados**")
-    invs = estoque_repo.list_inventarios()
-    if invs:
-        df_i = pd.DataFrame(invs)[
-            ["id", "data_inventario", "usuario_nome", "total_itens", "itens_com_divergencia", "observacao"]
-        ].copy()
-        df_i["data_inventario"] = df_i["data_inventario"].apply(fmt_data)
-        st.dataframe(df_i, use_container_width=True, hide_index=True)
-    else:
-        st.caption("Nenhum inventário registrado até o momento.")
+                if st.form_submit_button(
+                    "Confirmar Inventário e Gerar Ajustes",
+                    type="primary",
+                    icon=":material/fact_check:",
+                ):
+                    try:
+                        res = estoque_service.registrar_inventario(
+                            usuario_id=user["id"],
+                            data_inventario=dt_inv,
+                            observacao=obs,
+                            contagens=contagens,
+                        )
+                        st.success(
+                            f"Inventário #{res['inventario_id']} concluído. "
+                            f"Itens conferidos: {res['total_itens']} | Ajustes gerados: {res['ajustes_gerados']}."
+                        )
+                        st.rerun()
+                    except Exception as exc:
+                        mostrar_erro(exc)
+
+    st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown("#### Histórico de Inventários Realizados")
+        invs = estoque_repo.list_inventarios()
+        if invs:
+            df_i = pd.DataFrame(invs)[
+                ["id", "data_inventario", "usuario_nome", "total_itens", "itens_com_divergencia", "observacao"]
+            ].copy()
+            df_i["data_inventario"] = df_i["data_inventario"].apply(fmt_data)
+            df_i.columns = ["ID", "Data", "Responsável", "Itens Conferidos", "Divergências", "Observação"]
+            st.dataframe(df_i, use_container_width=True, hide_index=True)
+        else:
+            st.caption("Nenhum inventário registrado até o momento.")
 
 
 def render() -> None:
     user = get_session_user()
     render_header(
-        "📦 Controle de Estoque",
-        "Disponibilidade, localização física, histórico imutável de movimentações e inventário auditado.",
+        "Estoque e Inventário",
+        "Disponibilidade em tempo real, localização física, histórico imutável de movimentações e inventário auditado.",
     )
 
-    tabs = st.tabs(["Posição Atual", "Extrato de Movimentações", "Inventário / Ajuste"])
+    tabs = st.tabs(["Posição Atual", "Extrato de Movimentações", "Inventário e Ajustes"])
     with tabs[0]:
         _tab_posicao()
     with tabs[1]:

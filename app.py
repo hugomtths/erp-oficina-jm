@@ -1,5 +1,7 @@
 """Ponto de entrada do ERP & BI da Oficina JM (Navegação RBAC + Autenticação Google)."""
 
+import html
+
 import streamlit as st
 
 from config.auth import (
@@ -23,48 +25,61 @@ from ui import (
     usuarios_logs,
     vendas,
 )
+from ui.styles import inject_styles
 
 st.set_page_config(
     page_title="Oficina JM | ERP & BI",
-    page_icon="🏍️",
+    page_icon=":material/two_wheeler:",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 
 def render_login_screen() -> None:
-    """Tela pública exigindo autenticação obrigatória via conta Google."""
-    st.markdown("## 🏍️ Oficina JM — Sistema Integrado de Gestão (ERP & BI)")
-    st.caption("Manutenção de Motocicletas & Comércio de Peças")
-    st.divider()
+    """Tela pública limpa exigindo autenticação via conta Google."""
+    inject_styles()
+    st.markdown("<div style='height: 3rem;'></div>", unsafe_allow_html=True)
 
-    _, col_center, _ = st.columns([1, 2, 1])
+    _, col_center, _ = st.columns([1.2, 1.8, 1.2])
     with col_center:
-        st.subheader("Acesso Restrito")
-        st.write(
-            "Para acessar os módulos operacionais, financeiros e gerenciais da Oficina JM, "
-            "faça login utilizando sua conta Google autorizada."
-        )
-
-        if not is_auth_configured():
-            st.warning(
-                "A autenticação Google ainda não foi configurada neste ambiente. "
-                "Copie `.streamlit/secrets.example.toml` para `.streamlit/secrets.toml` "
-                "(ou configure *App Settings → Secrets* no Streamlit Cloud)."
+        with st.container(border=True):
+            st.markdown("### :material/two_wheeler: Oficina JM")
+            st.caption("Sistema Integrado de Gestão (ERP) e Business Intelligence")
+            st.divider()
+            st.markdown("**Acesso ao Sistema**")
+            st.write(
+                "Entre com sua conta Google autorizada para acessar os módulos de "
+                "cadastros, estoque, compras, ordens de serviço, vendas e financeiro."
             )
-            return
 
-        if st.button("Entrar com conta Google", type="primary", use_container_width=True):
-            login_google()
+            if not is_auth_configured():
+                st.warning(
+                    "A autenticação Google ainda não foi configurada neste ambiente. "
+                    "Preencha `.streamlit/secrets.toml` ou os *Secrets* no Streamlit Cloud.",
+                    icon=":material/warning:",
+                )
+                return
+
+            st.markdown("<div style='height: 0.4rem;'></div>", unsafe_allow_html=True)
+            if st.button(
+                "Entrar com conta Google",
+                type="primary",
+                icon=":material/login:",
+                use_container_width=True,
+            ):
+                login_google()
 
 
 def _sync_session_user() -> dict:
-    """Garante que o usuário Google autenticado está sincronizado na tabela `usuarios`."""
+    """Garante sincronização do usuário Google autenticado na tabela `usuarios`."""
     google_user = get_current_user()
     assert google_user is not None
 
     if not is_database_configured():
-        st.error("Banco de dados PostgreSQL (Supabase) não configurado em `secrets.toml`.")
+        st.error(
+            "Banco de dados PostgreSQL (Supabase) não configurado em `secrets.toml`.",
+            icon=":material/error:",
+        )
         st.stop()
 
     cached = st.session_state.get("erp_user")
@@ -79,22 +94,22 @@ def _sync_session_user() -> dict:
         st.session_state["erp_user"] = db_user
         return db_user
     except RegraNegocioError as exc:
-        st.error(str(exc))
-        if st.button("Sair da conta Google"):
+        st.error(str(exc), icon=":material/block:")
+        if st.button("Sair da conta Google", icon=":material/logout:"):
             st.session_state.pop("erp_user", None)
             logout()
         st.stop()
     except Exception as exc:
-        st.error(f"Erro ao sincronizar usuário com o banco de dados: {exc}")
+        st.error(f"Erro ao sincronizar usuário com o banco de dados: {exc}", icon=":material/error:")
         st.stop()
 
 
 def _page_bi() -> None:
     em_breve.render_placeholder(
-        "📊 Business Intelligence (Dashboard)",
+        "Business Intelligence (Dashboard)",
         "Fase 7 (2ª VA)",
         "Módulo analítico conectado exclusivamente aos dados gerados pelo ERP na 1ª VA: "
-        "KPIs financeiros, operacionais de oficina e Curva ABC de estoque.",
+        "KPIs financeiros, desempenho operacional das ordens de serviço e Curva ABC de estoque.",
     )
 
 
@@ -105,19 +120,60 @@ def _build_navigation(perfil: str) -> dict[str, list[st.Page]]:
         if auth_service.has_permission(perfil, modulo):
             groups.setdefault(group, []).append(page)
 
-    add("Geral", "inicio", st.Page(inicio.render, title="Painel Inicial", icon="🏠", url_path="inicio", default=True))
+    add(
+        "Visão Geral",
+        "inicio",
+        st.Page(inicio.render, title="Painel Inicial", icon=":material/dashboard:", url_path="inicio", default=True),
+    )
 
-    add("Cadastros & Estoque", "cadastros", st.Page(cadastros.render, title="Cadastros Base", icon="📋", url_path="cadastros"))
-    add("Cadastros & Estoque", "estoque", st.Page(estoque.render, title="Estoque & Inventário", icon="📦", url_path="estoque"))
+    add(
+        "Base & Estoque",
+        "cadastros",
+        st.Page(cadastros.render, title="Cadastros Base", icon=":material/contacts:", url_path="cadastros"),
+    )
+    add(
+        "Base & Estoque",
+        "estoque",
+        st.Page(estoque.render, title="Estoque & Inventário", icon=":material/inventory_2:", url_path="estoque"),
+    )
 
-    add("Operações", "compras", st.Page(compras.render, title="Compras", icon="🛒", url_path="compras"))
-    add("Operações", "ordens_servico", st.Page(ordens_servico.render, title="Ordens de Serviço", icon="🔧", url_path="ordens-servico"))
-    add("Operações", "vendas", st.Page(vendas.render, title="Vendas (Balcão/OS)", icon="🧾", url_path="vendas"))
+    add(
+        "Operações",
+        "compras",
+        st.Page(compras.render, title="Compras", icon=":material/shopping_cart:", url_path="compras"),
+    )
+    add(
+        "Operações",
+        "ordens_servico",
+        st.Page(ordens_servico.render, title="Ordens de Serviço", icon=":material/build:", url_path="ordens-servico"),
+    )
+    add(
+        "Operações",
+        "vendas",
+        st.Page(vendas.render, title="Vendas (Balcão / OS)", icon=":material/point_of_sale:", url_path="vendas"),
+    )
 
-    add("Financeiro", "financeiro", st.Page(financeiro.render, title="Gestão Financeira", icon="💰", url_path="financeiro"))
+    add(
+        "Financeiro",
+        "financeiro",
+        st.Page(financeiro.render, title="Gestão Financeira", icon=":material/account_balance:", url_path="financeiro"),
+    )
 
-    add("Análise & Gestão", "dashboard_bi", st.Page(_page_bi, title="Dashboard BI (2ª VA)", icon="📊", url_path="dashboard-bi"))
-    add("Análise & Gestão", "usuarios_logs", st.Page(usuarios_logs.render, title="Usuários & Auditoria", icon="🔐", url_path="usuarios-logs"))
+    add(
+        "Análise & Gestão",
+        "dashboard_bi",
+        st.Page(_page_bi, title="Dashboard BI (2ª VA)", icon=":material/monitoring:", url_path="dashboard-bi"),
+    )
+    add(
+        "Análise & Gestão",
+        "usuarios_logs",
+        st.Page(
+            usuarios_logs.render,
+            title="Usuários & Auditoria",
+            icon=":material/admin_panel_settings:",
+            url_path="usuarios-logs",
+        ),
+    )
 
     return groups
 
@@ -128,19 +184,32 @@ def main() -> None:
         render_login_screen()
         return
 
+    inject_styles()
     user = _sync_session_user()
 
     with st.sidebar:
-        st.markdown("### 🏍️ Oficina JM")
-        st.caption("ERP & Business Intelligence")
-        st.divider()
-        st.markdown(f"**{user['nome']}**")
-        st.caption(user["email_google"])
-        st.markdown(f"Perfil: `{user['perfil']}`")
-        if st.button("Sair", use_container_width=True):
+        st.markdown(
+            """
+            <div class="jm-brand">
+                <div class="jm-brand-title">Oficina JM</div>
+                <div class="jm-brand-sub">ERP de Motos & Peças</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f"""
+            <div class="jm-user-card">
+                <div class="jm-user-name">{html.escape(str(user['nome']))}</div>
+                <div class="jm-user-email">{html.escape(str(user['email_google']))}</div>
+                <span class="jm-role-pill">{html.escape(str(user['perfil']))}</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        if st.button("Sair", icon=":material/logout:", use_container_width=True):
             st.session_state.pop("erp_user", None)
             logout()
-        st.divider()
 
     nav_groups = _build_navigation(user["perfil"])
     pg = st.navigation(nav_groups)

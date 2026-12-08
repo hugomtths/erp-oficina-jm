@@ -13,19 +13,19 @@ from config.constants import (
 )
 from repositories import cadastro_repo, financeiro_repo
 from services import financeiro_service
-from ui.components import fmt_data, fmt_moeda, get_session_user, mostrar_erro, render_header
+from ui.components import fmt_bool, fmt_data, fmt_moeda, get_session_user, mostrar_erro, render_header
 
 
 def _tab_contas_pagar(usuario_id: int) -> None:
-    st.subheader("Contas a Pagar (Fornecedores & Despesas Operacionais)")
     contas = cadastro_repo.list_contas_financeiras(somente_ativos=True)
     cats_desp = cadastro_repo.list_categorias_financeiras(tipo="DESPESA", somente_ativos=True)
     fornecedores = cadastro_repo.list_fornecedores(somente_ativos=True)
 
-    f1, f2, f3 = st.columns([1.5, 1.5, 1.5])
-    st_sel = f1.selectbox("Status", ["TODOS", *CP_STATUS], key="cp_st")
-    dt_ini = f2.date_input("Vencimento de", value=date.today() - timedelta(days=180), key="cp_ini")
-    dt_fim = f3.date_input("Vencimento até", value=date.today() + timedelta(days=180), key="cp_fim")
+    with st.container(border=True):
+        f1, f2, f3 = st.columns([1.4, 1.5, 1.5])
+        st_sel = f1.selectbox("Status", ["TODOS", *CP_STATUS], key="cp_st")
+        dt_ini = f2.date_input("Vencimento de", value=date.today() - timedelta(days=180), key="cp_ini")
+        dt_fim = f3.date_input("Vencimento até", value=date.today() + timedelta(days=180), key="cp_fim")
 
     lista = financeiro_repo.list_contas_pagar(status=st_sel, data_inicio=dt_ini, data_fim=dt_fim)
 
@@ -36,8 +36,9 @@ def _tab_contas_pagar(usuario_id: int) -> None:
     m1, m2, m3 = st.columns(3)
     m1.metric("A Pagar (Em Aberto)", fmt_moeda(aberto))
     m2.metric("Vencido (Atrasado)", fmt_moeda(vencido))
-    m3.metric("Total Pago (Filtro)", fmt_moeda(pago))
+    m3.metric("Total Pago", fmt_moeda(pago))
 
+    st.markdown("<div style='height: 0.4rem;'></div>", unsafe_allow_html=True)
     if lista:
         df = pd.DataFrame(lista)[
             [
@@ -57,24 +58,37 @@ def _tab_contas_pagar(usuario_id: int) -> None:
         df["data_pagamento"] = df["data_pagamento"].apply(fmt_data)
         df["valor_original"] = df["valor_original"].apply(fmt_moeda)
         df["valor_pago"] = df["valor_pago"].apply(fmt_moeda)
+        df.columns = [
+            "ID",
+            "Status",
+            "Vencimento",
+            "Pagamento",
+            "Fornecedor / Origem",
+            "Categoria",
+            "Parcela",
+            "Descrição",
+            "Valor Original",
+            "Valor Pago",
+        ]
         st.dataframe(df, use_container_width=True, hide_index=True)
     else:
         st.info("Nenhuma conta a pagar encontrada no filtro selecionado.")
 
+    st.markdown("<div style='height: 0.4rem;'></div>", unsafe_allow_html=True)
     c_baixa, c_nova = st.columns(2)
     conta_map = {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
 
     with c_baixa:
-        with st.expander("💸 Registrar Pagamento de Título", expanded=False):
+        with st.expander("Registrar Pagamento de Título"):
             pendentes = [x for x in lista if x["status"] in ("ABERTA", "VENCIDA")]
             if not pendentes:
-                st.caption("Nenhum título aberto/vencido neste filtro.")
+                st.caption("Nenhum título aberto ou vencido neste filtro.")
             else:
                 cp_map = {
                     f"#{x['id']} | Venc {fmt_data(x['data_vencimento'])} | {x['descricao']} ({fmt_moeda(x['valor_original'])})": x
                     for x in pendentes
                 }
-                with st.form("form_pagar_cp"):
+                with st.form("form_pagar_cp", border=False):
                     cp_sel = st.selectbox("Título a Pagar *", list(cp_map.keys()))
                     alvo = cp_map[cp_sel]
                     p1, p2 = st.columns(2)
@@ -83,7 +97,7 @@ def _tab_contas_pagar(usuario_id: int) -> None:
                     p3, p4 = st.columns(2)
                     dt_pg = p3.date_input("Data do Pagamento", value=date.today())
                     val_pg = p4.number_input("Valor Pago (R$)", min_value=0.01, value=float(alvo["valor_original"]), step=10.0)
-                    if st.form_submit_button("✅ Confirmar Pagamento", type="primary"):
+                    if st.form_submit_button("Confirmar Pagamento", type="primary", icon=":material/payments:"):
                         try:
                             financeiro_service.registrar_pagamento_cp(
                                 usuario_id=usuario_id,
@@ -93,17 +107,17 @@ def _tab_contas_pagar(usuario_id: int) -> None:
                                 data_pagamento=dt_pg,
                                 valor_pago=float(val_pg),
                             )
-                            st.success(f"Título #{alvo['id']} liquidado e lançado no Fluxo de Caixa!")
+                            st.success(f"Título #{alvo['id']} liquidado e lançado no Fluxo de Caixa.")
                             st.rerun()
                         except Exception as exc:
                             mostrar_erro(exc)
 
     with c_nova:
-        with st.expander("➕ Lançar Despesa Operacional Avulsa"):
+        with st.expander("Lançar Despesa Operacional Avulsa"):
             cat_map = {c["nome"]: c["id"] for c in cats_desp}
             forn_map = {"Nenhum (Despesa geral)": None} | {f["razao_social"]: f["id"] for f in fornecedores}
-            with st.form("form_nova_despesa_avulsa", clear_on_submit=True):
-                desc = st.text_input("Descrição * (ex.: Aluguel Galpão Out/2026)")
+            with st.form("form_nova_despesa_avulsa", clear_on_submit=True, border=False):
+                desc = st.text_input("Descrição * (ex.: Aluguel Galpão Dez/2026)")
                 d1, d2 = st.columns(2)
                 cat_sel = d1.selectbox("Categoria *", list(cat_map.keys()))
                 forn_sel = d2.selectbox("Fornecedor (opcional)", list(forn_map.keys()))
@@ -115,7 +129,7 @@ def _tab_contas_pagar(usuario_id: int) -> None:
                 forma = d6.selectbox("Forma Pgto", list(FORMAS_PAGAMENTO_COMPRA))
                 conta_sel = d7.selectbox("Conta (se já paga)", list(conta_map.keys()))
                 ja_paga = st.checkbox("Já paga (baixar imediatamente no Fluxo de Caixa)", value=False)
-                if st.form_submit_button("Salvar Despesa", type="primary"):
+                if st.form_submit_button("Salvar Despesa", type="primary", icon=":material/add:"):
                     try:
                         financeiro_service.registrar_despesa_avulsa(
                             usuario_id=usuario_id,
@@ -129,21 +143,21 @@ def _tab_contas_pagar(usuario_id: int) -> None:
                             conta_financeira_id=conta_map[conta_sel],
                             forma_pagamento=forma,
                         )
-                        st.success("Despesa registrada com sucesso!")
+                        st.success("Despesa registrada com sucesso.")
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)
 
 
 def _tab_contas_receber(usuario_id: int) -> None:
-    st.subheader("Contas a Receber (Vendas de Balcão & OS)")
     contas = cadastro_repo.list_contas_financeiras(somente_ativos=True)
 
-    f1, f2, f3, f4 = st.columns([1.3, 1.2, 1.3, 1.3])
-    st_sel = f1.selectbox("Status", ["TODOS", *CR_STATUS], key="cr_st")
-    orig_sel = f2.selectbox("Origem", ["TODOS", "OS", "BALCAO"], key="cr_orig")
-    dt_ini = f3.date_input("Vencimento de", value=date.today() - timedelta(days=180), key="cr_ini")
-    dt_fim = f4.date_input("Vencimento até", value=date.today() + timedelta(days=180), key="cr_fim")
+    with st.container(border=True):
+        f1, f2, f3, f4 = st.columns([1.3, 1.2, 1.3, 1.3])
+        st_sel = f1.selectbox("Status", ["TODOS", *CR_STATUS], key="cr_st")
+        orig_sel = f2.selectbox("Origem", ["TODOS", "OS", "BALCAO"], key="cr_orig")
+        dt_ini = f3.date_input("Vencimento de", value=date.today() - timedelta(days=180), key="cr_ini")
+        dt_fim = f4.date_input("Vencimento até", value=date.today() + timedelta(days=180), key="cr_fim")
 
     lista = financeiro_repo.list_contas_receber(
         status=st_sel,
@@ -159,8 +173,9 @@ def _tab_contas_receber(usuario_id: int) -> None:
     m1, m2, m3 = st.columns(3)
     m1.metric("A Receber (Em Aberto)", fmt_moeda(aberto))
     m2.metric("Inadimplente (Vencido)", fmt_moeda(vencido))
-    m3.metric("Total Recebido (Filtro)", fmt_moeda(recebido))
+    m3.metric("Total Recebido", fmt_moeda(recebido))
 
+    st.markdown("<div style='height: 0.4rem;'></div>", unsafe_allow_html=True)
     if lista:
         df = pd.DataFrame(lista)[
             [
@@ -180,19 +195,32 @@ def _tab_contas_receber(usuario_id: int) -> None:
         df["data_recebimento"] = df["data_recebimento"].apply(fmt_data)
         df["valor_original"] = df["valor_original"].apply(fmt_moeda)
         df["valor_recebido"] = df["valor_recebido"].apply(fmt_moeda)
+        df.columns = [
+            "ID",
+            "Status",
+            "Origem",
+            "Vencimento",
+            "Recebimento",
+            "Cliente",
+            "Parcela",
+            "Descrição",
+            "Valor Original",
+            "Valor Recebido",
+        ]
         st.dataframe(df, use_container_width=True, hide_index=True)
     else:
         st.info("Nenhum título a receber encontrado.")
 
     pendentes = [x for x in lista if x["status"] in ("ABERTA", "VENCIDA")]
     if pendentes:
-        with st.expander("💵 Registrar Recebimento de Título"):
+        st.markdown("<div style='height: 0.4rem;'></div>", unsafe_allow_html=True)
+        with st.expander("Registrar Recebimento de Título"):
             conta_map = {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
             cr_map = {
                 f"#{x['id']} | Venc {fmt_data(x['data_vencimento'])} | {x['cliente_nome']} - {x['descricao']} ({fmt_moeda(x['valor_original'])})": x
                 for x in pendentes
             }
-            with st.form("form_receber_cr"):
+            with st.form("form_receber_cr", border=False):
                 cr_sel = st.selectbox("Título a Receber *", list(cr_map.keys()))
                 alvo = cr_map[cr_sel]
                 r1, r2 = st.columns(2)
@@ -201,7 +229,7 @@ def _tab_contas_receber(usuario_id: int) -> None:
                 r3, r4 = st.columns(2)
                 dt_rec = r3.date_input("Data do Recebimento", value=date.today())
                 val_rec = r4.number_input("Valor Recebido (R$)", min_value=0.01, value=float(alvo["valor_original"]), step=10.0)
-                if st.form_submit_button("✅ Confirmar Recebimento", type="primary"):
+                if st.form_submit_button("Confirmar Recebimento", type="primary", icon=":material/check:"):
                     try:
                         financeiro_service.registrar_recebimento_cr(
                             usuario_id=usuario_id,
@@ -211,22 +239,22 @@ def _tab_contas_receber(usuario_id: int) -> None:
                             data_recebimento=dt_rec,
                             valor_recebido=float(val_rec),
                         )
-                        st.success(f"Recebimento #{alvo['id']} confirmado e lançado no Fluxo de Caixa!")
+                        st.success(f"Recebimento #{alvo['id']} confirmado e lançado no Fluxo de Caixa.")
                         st.rerun()
                     except Exception as exc:
                         mostrar_erro(exc)
 
 
 def _tab_fluxo_caixa() -> None:
-    st.subheader("Fluxo de Caixa (Realizado & Previsto)")
     contas = cadastro_repo.list_contas_financeiras(somente_ativos=False)
 
-    f1, f2, f3, f4 = st.columns([2, 1.2, 1.2, 1.2])
-    conta_op = {"Todas as contas": None} | {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
-    conta_sel = f1.selectbox("Conta Financeira", list(conta_op.keys()), key="fc_conta")
-    tipo_sel = f2.selectbox("Tipo", ["TODOS", "ENTRADA", "SAIDA"], key="fc_tipo")
-    dt_ini = f3.date_input("De", value=date.today() - timedelta(days=90), key="fc_ini")
-    dt_fim = f4.date_input("Até", value=date.today(), key="fc_fim")
+    with st.container(border=True):
+        f1, f2, f3, f4 = st.columns([2, 1.2, 1.2, 1.2])
+        conta_op = {"Todas as contas": None} | {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
+        conta_sel = f1.selectbox("Conta Financeira", list(conta_op.keys()), key="fc_conta")
+        tipo_sel = f2.selectbox("Tipo", ["TODOS", "ENTRADA", "SAIDA"], key="fc_tipo")
+        dt_ini = f3.date_input("De", value=date.today() - timedelta(days=180), key="fc_ini")
+        dt_fim = f4.date_input("Até", value=date.today(), key="fc_fim")
 
     resumo = financeiro_repo.get_resumo_fluxo_caixa(
         conta_financeira_id=conta_op[conta_sel],
@@ -239,11 +267,12 @@ def _tab_fluxo_caixa() -> None:
     k2.metric("Saídas (Período)", fmt_moeda(resumo["saidas"]))
     k3.metric("Saldo Realizado", fmt_moeda(resumo["saldo_realizado"]))
     k4.metric(
-        "Saldo Previsto (c/ CR - CP)",
+        "Saldo Previsto",
         fmt_moeda(resumo["saldo_previsto"]),
         delta=f"CR {fmt_moeda(resumo['cr_aberto'])} | CP -{fmt_moeda(resumo['cp_aberto'])}",
     )
 
+    st.markdown("<div style='height: 0.4rem;'></div>", unsafe_allow_html=True)
     movs = financeiro_repo.list_movimentacoes_financeiras(
         conta_financeira_id=conta_op[conta_sel],
         tipo=tipo_sel,
@@ -270,25 +299,38 @@ def _tab_fluxo_caixa() -> None:
     ].copy()
     df["data_movimento"] = df["data_movimento"].apply(fmt_data)
     df["valor"] = df["valor"].apply(fmt_moeda)
+    df["conciliado"] = df["conciliado"].apply(fmt_bool)
+    df.columns = [
+        "ID",
+        "Data",
+        "Conta",
+        "Tipo",
+        "Categoria",
+        "Forma",
+        "Valor",
+        "Conciliado",
+        "Descrição",
+        "Usuário",
+    ]
     st.dataframe(df, use_container_width=True, hide_index=True)
 
 
 def _tab_conciliacao(usuario_id: int) -> None:
-    st.subheader("Conciliação Financeira (Conferência de Caixa / Extrato)")
     st.caption(
-        "Regra de integridade (Decisão #7): compare o saldo calculado pelo ERP com o saldo real "
-        "da gaveta/extrato bancário. Lançamentos conciliados ficam protegidos contra edição ou exclusão."
+        "Conferência entre o saldo calculado pelo ERP e o saldo real do extrato/caixa. "
+        "Lançamentos conciliados ficam travados contra alteração ou exclusão via trigger no PostgreSQL."
     )
     contas = cadastro_repo.list_contas_financeiras(somente_ativos=True)
     if not contas:
         st.warning("Cadastre ao menos uma conta financeira.")
         return
 
-    conta_map = {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
-    c1, c2, c3 = st.columns([2, 1.2, 1.2])
-    conta_sel = c1.selectbox("Conta para Conciliar", list(conta_map.keys()), key="conc_conta")
-    dt_ini = c2.date_input("Período de", value=date.today() - timedelta(days=30), key="conc_ini")
-    dt_fim = c3.date_input("Período até", value=date.today(), key="conc_fim")
+    with st.container(border=True):
+        conta_map = {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
+        c1, c2, c3 = st.columns([2, 1.2, 1.2])
+        conta_sel = c1.selectbox("Conta para Conciliar", list(conta_map.keys()), key="conc_conta")
+        dt_ini = c2.date_input("Período de", value=date.today().replace(day=1), key="conc_ini")
+        dt_fim = c3.date_input("Período até", value=date.today(), key="conc_fim")
 
     conta_id = conta_map[conta_sel]
     saldo_sistema = financeiro_repo.get_saldo_conta_ate_data(conta_id, dt_fim)
@@ -299,77 +341,97 @@ def _tab_conciliacao(usuario_id: int) -> None:
         data_fim=dt_fim,
     )
 
-    st.metric(f"Saldo do Sistema em {fmt_data(dt_fim)}", fmt_moeda(saldo_sistema))
+    m1, m2 = st.columns(2)
+    m1.metric(f"Saldo Calculado em {fmt_data(dt_fim)}", fmt_moeda(saldo_sistema))
+    m2.metric("Lançamentos Pendentes no Período", len(pendentes))
 
+    st.markdown("<div style='height: 0.4rem;'></div>", unsafe_allow_html=True)
     if not pendentes:
         st.info("Não há movimentações pendentes de conciliação para esta conta no período selecionado.")
     else:
-        mov_opcoes = {
-            f"#{m['id']} | {fmt_data(m['data_movimento'])} | {m['tipo']} | {fmt_moeda(m['valor'])} | {m['descricao']}": m["id"]
-            for m in pendentes
-        }
-        with st.form("form_fechar_conciliacao"):
-            selecionados = st.multiselect(
-                "Movimentações conferidas neste fechamento",
-                list(mov_opcoes.keys()),
-                default=list(mov_opcoes.keys()),
-            )
-            r1, r2 = st.columns([1.2, 2.5])
-            saldo_inf = r1.number_input(
-                "Saldo Real Informado (Extrato/Gaveta) (R$)",
-                value=float(saldo_sistema),
-                step=10.0,
-            )
-            obs = r2.text_input(
-                "Observação / Justificativa (obrigatória se houver divergência)",
-                placeholder="Ex.: Conferido com extrato bancário do mês",
-            )
-            if st.form_submit_button("🔒 Fechar Conciliação", type="primary"):
-                try:
-                    res = financeiro_service.registrar_conciliacao(
-                        usuario_id=usuario_id,
-                        conta_financeira_id=conta_id,
-                        data_inicio=dt_ini,
-                        data_fim=dt_fim,
-                        mov_ids=[mov_opcoes[k] for k in selecionados],
-                        saldo_informado=float(saldo_inf),
-                        observacao=obs,
-                    )
-                    st.success(
-                        f"Conciliação #{res['id']} registrada ({res['status']})! "
-                        f"{res['qtd_lancamentos']} lançamentos travados."
-                    )
-                    st.rerun()
-                except Exception as exc:
-                    mostrar_erro(exc)
+        with st.container(border=True):
+            st.markdown("#### Fechar Lote de Conciliação")
+            mov_opcoes = {
+                f"#{m['id']} | {fmt_data(m['data_movimento'])} | {m['tipo']} | {fmt_moeda(m['valor'])} | {m['descricao']}": m["id"]
+                for m in pendentes
+            }
+            with st.form("form_fechar_conciliacao", border=False):
+                selecionados = st.multiselect(
+                    "Movimentações conferidas neste fechamento",
+                    list(mov_opcoes.keys()),
+                    default=list(mov_opcoes.keys()),
+                )
+                r1, r2 = st.columns([1.2, 2.5])
+                saldo_inf = r1.number_input(
+                    "Saldo Real Informado (Extrato/Gaveta) (R$)",
+                    value=float(saldo_sistema),
+                    step=10.0,
+                )
+                obs = r2.text_input(
+                    "Observação / Justificativa (obrigatória se houver divergência)",
+                    placeholder="Ex.: Conferido com extrato bancário do mês",
+                )
+                if st.form_submit_button("Fechar Conciliação", type="primary", icon=":material/lock:"):
+                    try:
+                        res = financeiro_service.registrar_conciliacao(
+                            usuario_id=usuario_id,
+                            conta_financeira_id=conta_id,
+                            data_inicio=dt_ini,
+                            data_fim=dt_fim,
+                            mov_ids=[mov_opcoes[k] for k in selecionados],
+                            saldo_informado=float(saldo_inf),
+                            observacao=obs,
+                        )
+                        st.success(
+                            f"Conciliação #{res['id']} registrada ({res['status']}). "
+                            f"{res['qtd_lancamentos']} lançamentos travados."
+                        )
+                        st.rerun()
+                    except Exception as exc:
+                        mostrar_erro(exc)
 
-    st.divider()
-    st.markdown("**Histórico de Conciliações Fechadas**")
-    concs = financeiro_repo.list_conciliacoes()
-    if concs:
-        df_c = pd.DataFrame(concs)[
-            [
-                "id",
-                "conta_nome",
-                "data_inicio",
-                "data_fim",
-                "saldo_sistema",
-                "saldo_informado",
-                "diferenca",
-                "status",
-                "qtd_lancamentos",
-                "usuario_nome",
-                "observacao",
+    st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown("#### Histórico de Conciliações Fechadas")
+        concs = financeiro_repo.list_conciliacoes()
+        if concs:
+            df_c = pd.DataFrame(concs)[
+                [
+                    "id",
+                    "conta_nome",
+                    "data_inicio",
+                    "data_fim",
+                    "saldo_sistema",
+                    "saldo_informado",
+                    "diferenca",
+                    "status",
+                    "qtd_lancamentos",
+                    "usuario_nome",
+                    "observacao",
+                ]
+            ].copy()
+            df_c["data_inicio"] = df_c["data_inicio"].apply(fmt_data)
+            df_c["data_fim"] = df_c["data_fim"].apply(fmt_data)
+            df_c["saldo_sistema"] = df_c["saldo_sistema"].apply(fmt_moeda)
+            df_c["saldo_informado"] = df_c["saldo_informado"].apply(fmt_moeda)
+            df_c["diferenca"] = df_c["diferenca"].apply(fmt_moeda)
+            df_c = df_c.fillna("-")
+            df_c.columns = [
+                "ID",
+                "Conta",
+                "Início",
+                "Fim",
+                "Saldo ERP",
+                "Saldo Real",
+                "Diferença",
+                "Status",
+                "Lançamentos",
+                "Responsável",
+                "Observação",
             ]
-        ].copy()
-        df_c["data_inicio"] = df_c["data_inicio"].apply(fmt_data)
-        df_c["data_fim"] = df_c["data_fim"].apply(fmt_data)
-        df_c["saldo_sistema"] = df_c["saldo_sistema"].apply(fmt_moeda)
-        df_c["saldo_informado"] = df_c["saldo_informado"].apply(fmt_moeda)
-        df_c["diferenca"] = df_c["diferenca"].apply(fmt_moeda)
-        st.dataframe(df_c, use_container_width=True, hide_index=True)
-    else:
-        st.caption("Nenhuma conciliação fechada até o momento.")
+            st.dataframe(df_c, use_container_width=True, hide_index=True)
+        else:
+            st.caption("Nenhuma conciliação fechada até o momento.")
 
 
 def render() -> None:
@@ -377,7 +439,7 @@ def render() -> None:
     financeiro_service.sincronizar_vencidos()
 
     render_header(
-        "💰 Gestão Financeira",
+        "Gestão Financeira",
         "Consolidação integrada de Contas a Pagar, Contas a Receber, Fluxo de Caixa Realizado/Previsto e Conciliação Financeira.",
     )
     tabs = st.tabs(["Contas a Pagar", "Contas a Receber", "Fluxo de Caixa", "Conciliação"])
