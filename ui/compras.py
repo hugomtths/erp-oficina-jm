@@ -74,14 +74,14 @@ def _tab_nova_compra(usuario_id: int) -> None:
     st.markdown("<div style='height: 0.4rem;'></div>", unsafe_allow_html=True)
     with st.container(border=True):
         st.markdown("#### 2. Fornecedor, Pagamento e Integração")
-        forn_map = {f"#{f['id']} - {f['razao_social']}": f["id"] for f in fornecedores}
+        forn_map = {f["razao_social"]: f["id"] for f in fornecedores}
         conta_map = {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
 
         with st.form("form_finalizar_compra", border=False):
             f1, f2, f3 = st.columns([2.5, 1.2, 1.2])
             forn_sel = f1.selectbox("Fornecedor *", list(forn_map.keys()))
             numero_nf = f2.text_input("Número da NF")
-            dt_compra = f3.date_input("Data da Compra", value=date.today())
+            dt_compra = f3.date_input("Data da Compra", value=date.today(), format="DD/MM/YYYY")
 
             p1, p2, p3 = st.columns([1.5, 1, 2])
             forma = p1.selectbox("Forma de Pagamento", list(FORMAS_PAGAMENTO_COMPRA))
@@ -139,7 +139,6 @@ def _tab_historico_compras(usuario_id: int) -> None:
 
     df = pd.DataFrame(compras)[
         [
-            "id",
             "data_compra",
             "data_recebimento",
             "fornecedor_nome",
@@ -156,7 +155,6 @@ def _tab_historico_compras(usuario_id: int) -> None:
     df["valor_total"] = df["valor_total"].apply(fmt_moeda)
     df["numero_nf"] = df["numero_nf"].fillna("-")
     df.columns = [
-        "ID",
         "Data Compra",
         "Recebimento",
         "Fornecedor",
@@ -173,7 +171,7 @@ def _tab_historico_compras(usuario_id: int) -> None:
     with st.container(border=True):
         st.markdown("#### Detalhes e Ações da Compra")
         opcoes = {
-            f"Compra #{c['id']} | {c['fornecedor_nome']} | {c['status']} | {fmt_moeda(c['valor_total'])}": c
+            f"{fmt_data(c['data_compra'])} | {c['fornecedor_nome']} | NF {c['numero_nf'] or '-'} | {c['status']} | {fmt_moeda(c['valor_total'])}": c
             for c in compras
         }
         sel = st.selectbox("Selecionar compra", list(opcoes.keys()))
@@ -194,7 +192,7 @@ def _tab_historico_compras(usuario_id: int) -> None:
                 with st.form("form_receber_compra", border=False):
                     st.markdown("**Confirmar Recebimento (integra Estoque e Contas a Pagar)**")
                     r1, r2 = st.columns(2)
-                    dt_rec = r1.date_input("Data de Recebimento", value=date.today())
+                    dt_rec = r1.date_input("Data de Recebimento", value=date.today(), format="DD/MM/YYYY")
                     conta_sel = r2.selectbox("Conta (se liquidar agora)", list(conta_map.keys()))
                     pagar_now = st.checkbox("Liquidar pagamento imediatamente (apenas 1x)", value=False)
                     if st.form_submit_button("Confirmar Recebimento", type="primary", icon=":material/inventory:"):

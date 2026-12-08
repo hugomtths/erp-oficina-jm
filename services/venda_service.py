@@ -441,6 +441,7 @@ def gerar_comprovante_texto(venda_id: int) -> str:
     if v is None:
         return ""
     itens = venda_repo.list_venda_itens(venda_id)
+    data_br = v["data_venda"].strftime("%d/%m/%Y") if hasattr(v["data_venda"], "strftime") else str(v["data_venda"])
     linhas = [
         "========================================================",
         "               OFICINA JM - MOTOS & PEÇAS               ",
@@ -448,7 +449,7 @@ def gerar_comprovante_texto(venda_id: int) -> str:
         "========================================================",
         f"Número:    {v['numero_venda']}   | Status: {v['status']}",
         f"Origem:    {v['tipo_origem']}" + (f" ({v['numero_os']})" if v["numero_os"] else ""),
-        f"Data:      {v['data_venda']}",
+        f"Data:      {data_br}",
         f"Cliente:   {v['cliente_nome']} ({v['cliente_doc'] or 'Doc não informado'})",
         f"Pagamento: {v['forma_pagamento']} ({v['parcelas']}x)",
         f"Atendente: {v['usuario_nome']}",

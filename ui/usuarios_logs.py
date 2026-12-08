@@ -7,6 +7,7 @@ from config.constants import PERFIS_USUARIO
 from repositories import cadastro_repo, usuario_repo
 from services import auth_service
 from ui.components import (
+    aplicar_ordenacao_nome,
     fmt_bool,
     fmt_datetime,
     get_session_user,
@@ -36,31 +37,32 @@ def render() -> None:
 
         if usuarios:
             with st.container(border=True):
-                st.markdown("#### Contas Registradas")
+                h1, h2 = st.columns([3.5, 1.2], vertical_alignment="bottom")
+                h1.markdown("#### Contas Registradas")
+                ordem_u = h2.selectbox("Ordem (Nome)", ["A → Z", "Z → A"], key="usr_ordem")
+
                 df = pd.DataFrame(usuarios)[
-                    ["id", "nome", "email_google", "perfil", "mecanico_nome", "ativo", "ultimo_login_at"]
+                    ["nome", "email_google", "perfil", "mecanico_nome", "ativo", "ultimo_login_at"]
                 ].copy()
                 df["ativo"] = df["ativo"].apply(fmt_bool)
                 df["ultimo_login_at"] = df["ultimo_login_at"].apply(fmt_datetime)
                 df["mecanico_nome"] = df["mecanico_nome"].fillna("-")
-                df.columns = ["ID", "Nome", "E-mail Google", "Perfil", "Mecânico Vinculado", "Ativo", "Último Acesso"]
+                df.columns = ["Nome", "E-mail Google", "Perfil", "Mecânico Vinculado", "Ativo", "Último Acesso"]
+                df = aplicar_ordenacao_nome(df, "Nome", ordem_u)
                 render_paginated_dataframe(df, key_prefix="usuarios")
 
             st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
             with st.container(border=True):
                 st.markdown("#### Gerenciar Permissões de Acesso")
-                opcoes = {f"#{u['id']} - {u['nome']} ({u['email_google']})": u for u in usuarios}
+                opcoes = {f"{u['nome']} ({u['email_google']})": u for u in usuarios}
                 sel = st.selectbox("Selecione o usuário", list(opcoes.keys()), key="sel_admin_user")
                 alvo = opcoes[sel]
 
-                mec_opcoes = {"Nenhum vínculo": None} | {
-                    f"#{m['id']} - {m['nome']}": m["id"] for m in mecanicos
-                }
+                mec_opcoes = {"Nenhum vínculo": None} | {m["nome"]: m["id"] for m in mecanicos}
                 mec_labels = list(mec_opcoes.keys())
                 mec_vals = list(mec_opcoes.values())
                 idx_mec = mec_vals.index(alvo["mecanico_id"]) if alvo["mecanico_id"] in mec_vals else 0
 
-                # Key vinculada ao ID do usuário mantém a árvore estável sem ghosting ao salvar
                 uid = alvo["id"]
                 with st.form(f"form_edit_usuario_{uid}", border=False):
                     c1, c2, c3 = st.columns([1.2, 2, 1.1], vertical_alignment="bottom")
@@ -108,14 +110,14 @@ def render() -> None:
                 "Filtrar por módulo",
                 ["TODOS", "ADMINISTRACAO", "CADASTRO", "ESTOQUE", "COMPRAS", "OPERACIONAL", "VENDAS", "FINANCEIRO"],
             )
-            logs = usuario_repo.list_audit_logs(modulo=mod_sel, limit=200)
+            logs = usuario_repo.list_audit_logs(modulo=mod_sel)
             if not logs:
                 st.info("Nenhum evento de auditoria encontrado.")
             else:
                 df_l = pd.DataFrame(logs)[
-                    ["id", "created_at", "usuario_nome", "modulo", "entidade", "registro_id", "acao", "payload_json"]
+                    ["created_at", "usuario_nome", "modulo", "entidade", "acao", "payload_json"]
                 ].copy()
                 df_l["created_at"] = df_l["created_at"].apply(fmt_datetime)
                 df_l["payload_json"] = df_l["payload_json"].apply(lambda x: str(x) if x is not None else "-")
-                df_l.columns = ["ID", "Data/Hora", "Usuário", "Módulo", "Entidade", "Reg. ID", "Ação", "Detalhes"]
+                df_l.columns = ["Data/Hora", "Usuário", "Módulo", "Entidade", "Ação", "Detalhes"]
                 render_paginated_dataframe(df_l, key_prefix="audit_logs", default_page_size=20)

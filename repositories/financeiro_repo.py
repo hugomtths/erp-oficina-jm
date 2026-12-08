@@ -364,11 +364,11 @@ def list_movimentacoes_financeiras(
     conciliado: bool | None = None,
     data_inicio: date | None = None,
     data_fim: date | None = None,
-    limit: int = 500,
+    limit: int | None = None,
     conn: Connection | None = None,
 ) -> list[dict[str, Any]]:
     conds = []
-    params: dict[str, Any] = {"limit": limit}
+    params: dict[str, Any] = {}
     if conta_financeira_id is not None:
         conds.append("mf.conta_financeira_id = :conta_id")
         params["conta_id"] = conta_financeira_id
@@ -386,6 +386,10 @@ def list_movimentacoes_financeiras(
         params["data_fim"] = data_fim
 
     where = f"WHERE {' AND '.join(conds)}" if conds else ""
+    limit_clause = ""
+    if limit is not None:
+        limit_clause = "LIMIT :limit"
+        params["limit"] = limit
     return fetch_all(
         f"""
         SELECT
@@ -399,7 +403,7 @@ def list_movimentacoes_financeiras(
         JOIN usuarios u ON u.id = mf.usuario_id
         {where}
         ORDER BY mf.data_movimento DESC, mf.id DESC
-        LIMIT :limit;
+        {limit_clause};
         """,
         params,
         conn=conn,
@@ -554,9 +558,14 @@ def marcar_movimentacoes_conciliadas(
     )
 
 
-def list_conciliacoes(limit: int = 50, conn: Connection | None = None) -> list[dict[str, Any]]:
+def list_conciliacoes(limit: int | None = None, conn: Connection | None = None) -> list[dict[str, Any]]:
+    params: dict[str, Any] = {}
+    limit_clause = ""
+    if limit is not None:
+        limit_clause = "LIMIT :limit"
+        params["limit"] = limit
     return fetch_all(
-        """
+        f"""
         SELECT
             c.*,
             cf.nome AS conta_nome,
@@ -566,8 +575,8 @@ def list_conciliacoes(limit: int = 50, conn: Connection | None = None) -> list[d
         JOIN contas_financeiras cf ON cf.id = c.conta_financeira_id
         JOIN usuarios u ON u.id = c.usuario_id
         ORDER BY c.created_at DESC
-        LIMIT :limit;
+        {limit_clause};
         """,
-        {"limit": limit},
+        params,
         conn=conn,
     )

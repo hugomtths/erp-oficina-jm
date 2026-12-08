@@ -86,13 +86,13 @@ def _tab_nova_venda_balcao(user: dict) -> None:
     st.markdown("<div style='height: 0.4rem;'></div>", unsafe_allow_html=True)
     with st.container(border=True):
         st.markdown("#### 2. Cliente, Pagamento e Fechamento")
-        cli_map = {f"#{c['id']} - {c['nome']}": c["id"] for c in clientes}
+        cli_map = {c["nome"]: c["id"] for c in clientes}
         conta_map = {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
 
         with st.form("form_finalizar_venda_balcao", border=False):
             v1, v2, v3 = st.columns([2.5, 1.2, 1.3])
             cli_sel = v1.selectbox("Cliente *", list(cli_map.keys()))
-            dt_venda = v2.date_input("Data da Venda", value=date.today())
+            dt_venda = v2.date_input("Data da Venda", value=date.today(), format="DD/MM/YYYY")
             forma = v3.selectbox("Forma de Pagamento", list(FORMAS_PAGAMENTO_VENDA))
 
             v4, v5, v6 = st.columns([1, 1.3, 2])
@@ -152,8 +152,8 @@ def _tab_historico_vendas(user: dict) -> None:
         f1, f2, f3, f4 = st.columns([1.3, 1.3, 1.2, 1.2], vertical_alignment="bottom")
         st_sel = f1.selectbox("Status", ["TODOS", *VENDA_STATUS], key="vnd_hist_st")
         orig_sel = f2.selectbox("Origem", ["TODOS", "BALCAO", "OS"], key="vnd_hist_orig")
-        dt_ini = f3.date_input("Data inicial", value=date.today() - timedelta(days=180), key="vnd_hist_ini")
-        dt_fim = f4.date_input("Data final", value=date.today(), key="vnd_hist_fim")
+        dt_ini = f3.date_input("Data inicial", value=date.today() - timedelta(days=180), format="DD/MM/YYYY", key="vnd_hist_ini")
+        dt_fim = f4.date_input("Data final", value=date.today(), format="DD/MM/YYYY", key="vnd_hist_fim")
 
     vendas = venda_repo.list_vendas(
         status=st_sel,
@@ -231,7 +231,7 @@ def _tab_historico_vendas(user: dict) -> None:
                 conta_map = {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
                 with st.form("form_converter_orc", border=False):
                     st.markdown("**Converter Orçamento em Venda**")
-                    dt_v = st.date_input("Data da Venda", value=date.today())
+                    dt_v = st.date_input("Data da Venda", value=date.today(), format="DD/MM/YYYY")
                     forma = st.selectbox("Forma de Pagamento", list(FORMAS_PAGAMENTO_VENDA))
                     parc = st.number_input("Parcelas", min_value=1, max_value=12, value=1)
                     conta_sel = st.selectbox("Conta Financeira (à vista)", list(conta_map.keys()))

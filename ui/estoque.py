@@ -9,6 +9,7 @@ from config.constants import TIPOS_MOV_ESTOQUE
 from repositories import cadastro_repo, estoque_repo
 from services import auth_service, estoque_service
 from ui.components import (
+    aplicar_ordenacao_nome,
     fmt_data,
     fmt_moeda,
     get_session_user,
@@ -23,11 +24,12 @@ def _tab_posicao() -> None:
     categorias = cadastro_repo.list_categorias_item(tipo="PECA")
 
     with st.container(border=True):
-        f1, f2, f3 = st.columns([2.5, 2, 1.5], vertical_alignment="bottom")
+        f1, f2, f3, f4 = st.columns([2.2, 1.8, 1.2, 1.1], vertical_alignment="bottom")
         busca = f1.text_input("Buscar peça (SKU, nome ou localização)", key="est_busca")
         cat_opcoes = {"Todas as categorias": None} | {c["nome"]: c["id"] for c in categorias}
         cat_sel = f2.selectbox("Categoria", list(cat_opcoes.keys()), key="est_cat")
         status_sel = f3.selectbox("Situação", ["TODOS", "CRITICO", "ATENCAO", "OK"], key="est_status")
+        ordem_sel = f4.selectbox("Ordem (Peça)", ["Padrão (Alertas)", "A → Z", "Z → A"], key="est_ordem")
 
     itens = estoque_repo.list_posicao_estoque(
         categoria_id=cat_opcoes[cat_sel],
@@ -83,6 +85,8 @@ def _tab_posicao() -> None:
         "Valor Estoque",
         "Situação",
     ]
+    if ordem_sel in ("A → Z", "Z → A"):
+        df = aplicar_ordenacao_nome(df, "Peça", ordem_sel)
     render_paginated_dataframe(df, key_prefix="est_posicao")
 
 
@@ -94,8 +98,8 @@ def _tab_extrato() -> None:
         peca_opcoes = {"Todas as peças": None} | {f"{p['sku']} - {p['nome']}": p["id"] for p in pecas}
         peca_sel = f1.selectbox("Peça", list(peca_opcoes.keys()), key="ext_peca")
         tipo_sel = f2.selectbox("Tipo de Movimento", ["TODOS", *TIPOS_MOV_ESTOQUE], key="ext_tipo")
-        dt_ini = f3.date_input("Data inicial", value=date.today() - timedelta(days=180), key="ext_ini")
-        dt_fim = f4.date_input("Data final", value=date.today(), key="ext_fim")
+        dt_ini = f3.date_input("Data inicial", value=date.today() - timedelta(days=180), format="DD/MM/YYYY", key="ext_ini")
+        dt_fim = f4.date_input("Data final", value=date.today(), format="DD/MM/YYYY", key="ext_fim")
 
     movs = estoque_repo.list_movimentacoes(
         peca_id=peca_opcoes[peca_sel],
@@ -109,7 +113,6 @@ def _tab_extrato() -> None:
 
     df = pd.DataFrame(movs)[
         [
-            "id",
             "data_movimento",
             "sku",
             "peca_nome",
@@ -120,7 +123,6 @@ def _tab_extrato() -> None:
             "saldo_posterior",
             "custo_unitario_momento",
             "origem_tipo",
-            "origem_id",
             "usuario_nome",
             "motivo",
         ]
@@ -128,7 +130,6 @@ def _tab_extrato() -> None:
     df["data_movimento"] = df["data_movimento"].apply(fmt_data)
     df["custo_unitario_momento"] = df["custo_unitario_momento"].apply(fmt_moeda)
     df.columns = [
-        "ID",
         "Data",
         "SKU",
         "Peça",
@@ -139,7 +140,6 @@ def _tab_extrato() -> None:
         "Saldo Pós",
         "Custo Unit.",
         "Origem",
-        "Orig. ID",
         "Usuário",
         "Motivo",
     ]
@@ -173,7 +173,7 @@ def _tab_inventario(user: dict) -> None:
         if selecionadas:
             with st.form("form_inventario", border=False):
                 c1, c2 = st.columns([1.2, 3], vertical_alignment="bottom")
-                dt_inv = c1.date_input("Data do Inventário", value=date.today())
+                dt_inv = c1.date_input("Data do Inventário", value=date.today(), format="DD/MM/YYYY")
                 obs = c2.text_input(
                     "Justificativa / Observação obrigatória *",
                     placeholder="Ex.: Contagem mensal prateleira A",
@@ -222,10 +222,10 @@ def _tab_inventario(user: dict) -> None:
         invs = estoque_repo.list_inventarios()
         if invs:
             df_i = pd.DataFrame(invs)[
-                ["id", "data_inventario", "usuario_nome", "total_itens", "itens_com_divergencia", "observacao"]
+                ["data_inventario", "usuario_nome", "total_itens", "itens_com_divergencia", "observacao"]
             ].copy()
             df_i["data_inventario"] = df_i["data_inventario"].apply(fmt_data)
-            df_i.columns = ["ID", "Data", "Responsável", "Itens Conferidos", "Divergências", "Observação"]
+            df_i.columns = ["Data", "Responsável", "Itens Conferidos", "Divergências", "Observação"]
             render_paginated_dataframe(df_i, key_prefix="est_inventarios")
         else:
             st.caption("Nenhum inventário registrado até o momento.")

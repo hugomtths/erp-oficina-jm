@@ -33,8 +33,8 @@ def _tab_contas_pagar(usuario_id: int) -> None:
     with st.container(border=True):
         f1, f2, f3 = st.columns([1.4, 1.5, 1.5], vertical_alignment="bottom")
         st_sel = f1.selectbox("Status", ["TODOS", *CP_STATUS], key="cp_st")
-        dt_ini = f2.date_input("Vencimento de", value=date.today() - timedelta(days=180), key="cp_ini")
-        dt_fim = f3.date_input("Vencimento até", value=date.today() + timedelta(days=180), key="cp_fim")
+        dt_ini = f2.date_input("Vencimento de", value=date.today() - timedelta(days=180), format="DD/MM/YYYY", key="cp_ini")
+        dt_fim = f3.date_input("Vencimento até", value=date.today() + timedelta(days=180), format="DD/MM/YYYY", key="cp_fim")
 
     lista = financeiro_repo.list_contas_pagar(status=st_sel, data_inicio=dt_ini, data_fim=dt_fim)
 
@@ -51,7 +51,6 @@ def _tab_contas_pagar(usuario_id: int) -> None:
     if lista:
         df = pd.DataFrame(lista)[
             [
-                "id",
                 "status",
                 "data_vencimento",
                 "data_pagamento",
@@ -68,7 +67,6 @@ def _tab_contas_pagar(usuario_id: int) -> None:
         df["valor_original"] = df["valor_original"].apply(fmt_moeda)
         df["valor_pago"] = df["valor_pago"].apply(fmt_moeda)
         df.columns = [
-            "ID",
             "Status",
             "Vencimento",
             "Pagamento",
@@ -94,7 +92,7 @@ def _tab_contas_pagar(usuario_id: int) -> None:
                 st.caption("Nenhum título aberto ou vencido neste filtro.")
             else:
                 cp_map = {
-                    f"#{x['id']} | Venc {fmt_data(x['data_vencimento'])} | {x['descricao']} ({fmt_moeda(x['valor_original'])})": x
+                    f"Venc {fmt_data(x['data_vencimento'])} | {x['descricao']} ({x['numero_parcela']} - {fmt_moeda(x['valor_original'])})": x
                     for x in pendentes
                 }
                 with st.form("form_pagar_cp", border=False):
@@ -104,7 +102,7 @@ def _tab_contas_pagar(usuario_id: int) -> None:
                     conta_sel = p1.selectbox("Conta de Saída", list(conta_map.keys()))
                     forma = p2.selectbox("Forma de Pagamento", list(FORMAS_PAGAMENTO_COMPRA))
                     p3, p4 = st.columns(2)
-                    dt_pg = p3.date_input("Data do Pagamento", value=date.today())
+                    dt_pg = p3.date_input("Data do Pagamento", value=date.today(), format="DD/MM/YYYY")
                     val_pg = p4.number_input("Valor Pago (R$)", min_value=0.01, value=float(alvo["valor_original"]), step=10.0)
                     if st.form_submit_button("Confirmar Pagamento", type="primary", icon=":material/payments:"):
                         try:
@@ -131,8 +129,8 @@ def _tab_contas_pagar(usuario_id: int) -> None:
                 cat_sel = d1.selectbox("Categoria *", list(cat_map.keys()))
                 forn_sel = d2.selectbox("Fornecedor (opcional)", list(forn_map.keys()))
                 d3, d4, d5 = st.columns(3)
-                dt_em = d3.date_input("Emissão", value=date.today())
-                dt_vc = d4.date_input("Vencimento", value=date.today())
+                dt_em = d3.date_input("Emissão", value=date.today(), format="DD/MM/YYYY")
+                dt_vc = d4.date_input("Vencimento", value=date.today(), format="DD/MM/YYYY")
                 val = d5.number_input("Valor (R$) *", min_value=0.01, value=100.0, step=10.0)
                 d6, d7 = st.columns(2)
                 forma = d6.selectbox("Forma Pgto", list(FORMAS_PAGAMENTO_COMPRA))
@@ -165,8 +163,8 @@ def _tab_contas_receber(usuario_id: int) -> None:
         f1, f2, f3, f4 = st.columns([1.3, 1.2, 1.3, 1.3], vertical_alignment="bottom")
         st_sel = f1.selectbox("Status", ["TODOS", *CR_STATUS], key="cr_st")
         orig_sel = f2.selectbox("Origem", ["TODOS", "OS", "BALCAO"], key="cr_orig")
-        dt_ini = f3.date_input("Vencimento de", value=date.today() - timedelta(days=180), key="cr_ini")
-        dt_fim = f4.date_input("Vencimento até", value=date.today() + timedelta(days=180), key="cr_fim")
+        dt_ini = f3.date_input("Vencimento de", value=date.today() - timedelta(days=180), format="DD/MM/YYYY", key="cr_ini")
+        dt_fim = f4.date_input("Vencimento até", value=date.today() + timedelta(days=180), format="DD/MM/YYYY", key="cr_fim")
 
     lista = financeiro_repo.list_contas_receber(
         status=st_sel,
@@ -188,7 +186,6 @@ def _tab_contas_receber(usuario_id: int) -> None:
     if lista:
         df = pd.DataFrame(lista)[
             [
-                "id",
                 "status",
                 "origem_label",
                 "data_vencimento",
@@ -205,7 +202,6 @@ def _tab_contas_receber(usuario_id: int) -> None:
         df["valor_original"] = df["valor_original"].apply(fmt_moeda)
         df["valor_recebido"] = df["valor_recebido"].apply(fmt_moeda)
         df.columns = [
-            "ID",
             "Status",
             "Origem",
             "Vencimento",
@@ -226,7 +222,7 @@ def _tab_contas_receber(usuario_id: int) -> None:
         with st.expander("Registrar Recebimento de Título"):
             conta_map = {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
             cr_map = {
-                f"#{x['id']} | Venc {fmt_data(x['data_vencimento'])} | {x['cliente_nome']} - {x['descricao']} ({fmt_moeda(x['valor_original'])})": x
+                f"Venc {fmt_data(x['data_vencimento'])} | {x['cliente_nome']} - {x['descricao']} ({x['numero_parcela']} - {fmt_moeda(x['valor_original'])})": x
                 for x in pendentes
             }
             with st.form("form_receber_cr", border=False):
@@ -236,7 +232,7 @@ def _tab_contas_receber(usuario_id: int) -> None:
                 conta_sel = r1.selectbox("Conta de Entrada", list(conta_map.keys()))
                 forma = r2.selectbox("Forma de Recebimento", list(FORMAS_PAGAMENTO_VENDA))
                 r3, r4 = st.columns(2)
-                dt_rec = r3.date_input("Data do Recebimento", value=date.today())
+                dt_rec = r3.date_input("Data do Recebimento", value=date.today(), format="DD/MM/YYYY")
                 val_rec = r4.number_input("Valor Recebido (R$)", min_value=0.01, value=float(alvo["valor_original"]), step=10.0)
                 if st.form_submit_button("Confirmar Recebimento", type="primary", icon=":material/check:"):
                     try:
@@ -262,8 +258,8 @@ def _tab_fluxo_caixa() -> None:
         conta_op = {"Todas as contas": None} | {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
         conta_sel = f1.selectbox("Conta Financeira", list(conta_op.keys()), key="fc_conta")
         tipo_sel = f2.selectbox("Tipo", ["TODOS", "ENTRADA", "SAIDA"], key="fc_tipo")
-        dt_ini = f3.date_input("Data inicial", value=date.today() - timedelta(days=180), key="fc_ini")
-        dt_fim = f4.date_input("Data final", value=date.today(), key="fc_fim")
+        dt_ini = f3.date_input("Data inicial", value=date.today() - timedelta(days=180), format="DD/MM/YYYY", key="fc_ini")
+        dt_fim = f4.date_input("Data final", value=date.today(), format="DD/MM/YYYY", key="fc_fim")
 
     resumo = financeiro_repo.get_resumo_fluxo_caixa(
         conta_financeira_id=conta_op[conta_sel],
@@ -294,7 +290,6 @@ def _tab_fluxo_caixa() -> None:
 
     df = pd.DataFrame(movs)[
         [
-            "id",
             "data_movimento",
             "conta_nome",
             "tipo",
@@ -310,7 +305,6 @@ def _tab_fluxo_caixa() -> None:
     df["valor"] = df["valor"].apply(fmt_moeda)
     df["conciliado"] = df["conciliado"].apply(fmt_bool)
     df.columns = [
-        "ID",
         "Data",
         "Conta",
         "Tipo",
@@ -338,8 +332,8 @@ def _tab_conciliacao(usuario_id: int) -> None:
         conta_map = {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
         c1, c2, c3 = st.columns([2, 1.2, 1.2], vertical_alignment="bottom")
         conta_sel = c1.selectbox("Conta para Conciliar", list(conta_map.keys()), key="conc_conta")
-        dt_ini = c2.date_input("Período de", value=date.today().replace(day=1), key="conc_ini")
-        dt_fim = c3.date_input("Período até", value=date.today(), key="conc_fim")
+        dt_ini = c2.date_input("Período de", value=date.today().replace(day=1), format="DD/MM/YYYY", key="conc_ini")
+        dt_fim = c3.date_input("Período até", value=date.today(), format="DD/MM/YYYY", key="conc_fim")
 
     conta_id = conta_map[conta_sel]
     saldo_sistema = financeiro_repo.get_saldo_conta_ate_data(conta_id, dt_fim)
@@ -361,7 +355,7 @@ def _tab_conciliacao(usuario_id: int) -> None:
         with st.container(border=True):
             st.markdown("#### Fechar Lote de Conciliação")
             mov_opcoes = {
-                f"#{m['id']} | {fmt_data(m['data_movimento'])} | {m['tipo']} | {fmt_moeda(m['valor'])} | {m['descricao']}": m["id"]
+                f"{fmt_data(m['data_movimento'])} | {m['tipo']} | {fmt_moeda(m['valor'])} | {m['descricao']}": m["id"]
                 for m in pendentes
             }
             with st.form("form_fechar_conciliacao", border=False):
@@ -406,7 +400,6 @@ def _tab_conciliacao(usuario_id: int) -> None:
         if concs:
             df_c = pd.DataFrame(concs)[
                 [
-                    "id",
                     "conta_nome",
                     "data_inicio",
                     "data_fim",
@@ -426,7 +419,6 @@ def _tab_conciliacao(usuario_id: int) -> None:
             df_c["diferenca"] = df_c["diferenca"].apply(fmt_moeda)
             df_c = df_c.fillna("-")
             df_c.columns = [
-                "ID",
                 "Conta",
                 "Início",
                 "Fim",

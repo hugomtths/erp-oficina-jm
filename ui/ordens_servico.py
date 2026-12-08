@@ -91,7 +91,7 @@ def _tab_abrir_os(user: dict) -> None:
     with st.container(border=True):
         st.markdown("#### Identificação do Cliente e Motocicleta")
         c_cli, c_moto = st.columns(2)
-        cli_map = {f"#{c['id']} - {c['nome']}": c["id"] for c in clientes}
+        cli_map = {c["nome"]: c["id"] for c in clientes}
         cli_sel = c_cli.selectbox("Cliente *", list(cli_map.keys()), key="os_nova_cli")
         cliente_id = cli_map[cli_sel]
 
@@ -131,7 +131,7 @@ def _tab_abrir_os(user: dict) -> None:
             c1, c2, c3 = st.columns([2, 1, 1.2])
             mec_sel = c1.selectbox("Mecânico Responsável", list(mec_opcoes.keys()))
             km_entrada = c2.number_input("KM de Entrada", min_value=0, value=int(moto_obj["km_atual"] or 0), step=100)
-            dt_abertura = c3.date_input("Data de Abertura", value=date.today())
+            dt_abertura = c3.date_input("Data de Abertura", value=date.today(), format="DD/MM/YYYY")
 
             problema = st.text_area("Problema Relatado pelo Cliente *", height=85)
             diagnostico = st.text_area("Diagnóstico Inicial (opcional)", height=68)
@@ -245,10 +245,10 @@ def _tab_gerenciar_os(user: dict) -> None:
         with st.container(border=True):
             st.markdown("#### Serviços (Mão de Obra)")
             if os_servs:
-                df_s = pd.DataFrame(os_servs)[["id", "servico_nome", "quantidade", "valor_unitario_momento", "subtotal"]].copy()
+                df_s = pd.DataFrame(os_servs)[["servico_nome", "quantidade", "valor_unitario_momento", "subtotal"]].copy()
                 df_s["valor_unitario_momento"] = df_s["valor_unitario_momento"].apply(fmt_moeda)
                 df_s["subtotal"] = df_s["subtotal"].apply(fmt_moeda)
-                df_s.columns = ["ID", "Serviço", "Qtd", "Unitário", "Subtotal"]
+                df_s.columns = ["Serviço", "Qtd", "Unitário", "Subtotal"]
                 st.dataframe(df_s, use_container_width=True, hide_index=True)
             else:
                 st.caption("Nenhum serviço lançado.")
@@ -279,7 +279,7 @@ def _tab_gerenciar_os(user: dict) -> None:
                                 mostrar_erro(exc)
 
                 if os_servs:
-                    rem_s_map = {f"#{s['id']} - {s['servico_nome']}": s["id"] for s in os_servs}
+                    rem_s_map = {f"{s['servico_nome']} ({s['quantidade']}x)": s["id"] for s in os_servs}
                     rs1, rs2 = st.columns([3, 1.2], vertical_alignment="bottom")
                     rs_sel = rs1.selectbox("Remover serviço", list(rem_s_map.keys()), label_visibility="collapsed")
                     if rs2.button("Remover", icon=":material/delete:", key="btn_rem_os_serv", use_container_width=True):
@@ -294,12 +294,12 @@ def _tab_gerenciar_os(user: dict) -> None:
             st.markdown("#### Peças Aplicadas")
             if os_pecas:
                 df_p = pd.DataFrame(os_pecas)[
-                    ["id", "sku", "peca_nome", "quantidade", "preco_unitario_momento", "subtotal", "baixado_estoque"]
+                    ["sku", "peca_nome", "quantidade", "preco_unitario_momento", "subtotal", "baixado_estoque"]
                 ].copy()
                 df_p["preco_unitario_momento"] = df_p["preco_unitario_momento"].apply(fmt_moeda)
                 df_p["subtotal"] = df_p["subtotal"].apply(fmt_moeda)
                 df_p["baixado_estoque"] = df_p["baixado_estoque"].apply(fmt_bool)
-                df_p.columns = ["ID", "SKU", "Peça", "Qtd", "Unitário", "Subtotal", "Baixado"]
+                df_p.columns = ["SKU", "Peça", "Qtd", "Unitário", "Subtotal", "Baixado"]
                 st.dataframe(df_p, use_container_width=True, hide_index=True)
             else:
                 st.caption("Nenhuma peça lançada.")
@@ -335,7 +335,7 @@ def _tab_gerenciar_os(user: dict) -> None:
                                 mostrar_erro(exc)
 
                 if os_pecas:
-                    rem_p_map = {f"#{p['id']} - {p['sku']} {p['peca_nome']}": p["id"] for p in os_pecas}
+                    rem_p_map = {f"{p['sku']} - {p['peca_nome']} ({p['quantidade']}x)": p["id"] for p in os_pecas}
                     rp1, rp2 = st.columns([3, 1.2], vertical_alignment="bottom")
                     rp_sel = rp1.selectbox("Remover peça", list(rem_p_map.keys()), label_visibility="collapsed")
                     if rp2.button("Remover", icon=":material/delete:", key="btn_rem_os_peca", use_container_width=True):
@@ -358,7 +358,7 @@ def _tab_gerenciar_os(user: dict) -> None:
                 with st.form("form_transicao_os", border=False):
                     t1, t2 = st.columns(2)
                     prox = t1.selectbox("Próximo Status", transicoes)
-                    dt_ev = t2.date_input("Data do Evento", value=date.today())
+                    dt_ev = t2.date_input("Data do Evento", value=date.today(), format="DD/MM/YYYY")
                     obs_ev = st.text_input("Observação (obrigatória para cancelamento)")
                     if prox == "EM_EXECUCAO":
                         st.info("Ao iniciar execução, as peças pendentes serão baixadas no Estoque.")
@@ -393,7 +393,7 @@ def _tab_gerenciar_os(user: dict) -> None:
                 conta_map = {f"{c['nome']} ({c['tipo']})": c["id"] for c in contas}
                 with st.form("form_faturar_os", border=False):
                     fc1, fc2 = st.columns(2)
-                    dt_fat = fc1.date_input("Data de Faturamento", value=date.today())
+                    dt_fat = fc1.date_input("Data de Faturamento", value=date.today(), format="DD/MM/YYYY")
                     forma = fc2.selectbox("Forma de Pagamento", list(FORMAS_PAGAMENTO_VENDA))
                     fc3, fc4 = st.columns(2)
                     parcelas = fc3.number_input("Parcelas (Crédito/Crediário)", min_value=1, max_value=12, value=1)

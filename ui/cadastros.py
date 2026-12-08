@@ -6,9 +6,11 @@ import streamlit as st
 from repositories import cadastro_repo
 from services import cadastro_service
 from ui.components import (
+    aplicar_ordenacao_nome,
     fmt_bool,
     fmt_moeda,
     get_session_user,
+    inject_input_masks,
     mostrar_erro,
     notificar_sucesso,
     render_header,
@@ -18,19 +20,21 @@ from ui.components import (
 
 def _tab_clientes(usuario_id: int) -> None:
     with st.container(border=True):
-        c_busca, c_ativos = st.columns([3.5, 1.2], vertical_alignment="bottom")
+        c_busca, c_ordem, c_ativos = st.columns([3.0, 1.1, 1.2], vertical_alignment="bottom")
         busca = c_busca.text_input("Buscar cliente (nome, CPF/CNPJ ou telefone)", key="cli_busca")
+        ordem = c_ordem.selectbox("Ordem (Nome)", ["A → Z", "Z → A"], key="cli_ordem")
         filtro_ativos = c_ativos.selectbox("Exibição", ["Somente ativos", "Todos"], key="cli_ativos")
         somente_ativos = filtro_ativos == "Somente ativos"
 
     clientes = cadastro_repo.list_clientes(somente_ativos=somente_ativos, busca=busca)
     if clientes:
         df = pd.DataFrame(clientes)[
-            ["id", "nome", "cpf_cnpj", "telefone", "email", "endereco", "ativo"]
+            ["nome", "cpf_cnpj", "telefone", "email", "endereco", "ativo"]
         ].copy()
         df["ativo"] = df["ativo"].apply(fmt_bool)
         df = df.fillna("-")
-        df.columns = ["ID", "Nome", "CPF/CNPJ", "Telefone", "E-mail", "Endereço", "Ativo"]
+        df.columns = ["Nome", "CPF/CNPJ", "Telefone", "E-mail", "Endereço", "Ativo"]
+        df = aplicar_ordenacao_nome(df, "Nome", ordem)
         render_paginated_dataframe(df, key_prefix="cad_clientes")
     else:
         st.info("Nenhum cliente encontrado.")
@@ -45,13 +49,13 @@ def _tab_clientes(usuario_id: int) -> None:
                     "CPF ou CNPJ",
                     max_chars=18,
                     placeholder="000.000.000-00 ou 00.000.000/0001-00",
-                    help="Informe CPF (11 dígitos) ou CNPJ (14 dígitos) válido. A máscara é aplicada automaticamente.",
+                    help="Somente números. A máscara de CPF (11 dígitos) ou CNPJ (14 dígitos) é aplicada automaticamente.",
                 )
                 telefone = c2.text_input(
                     "Telefone / WhatsApp *",
                     max_chars=15,
                     placeholder="(87) 99999-8888",
-                    help="Informe DDD + número com 10 (fixo) ou 11 dígitos (celular).",
+                    help="Somente números (DDD + 8 ou 9 dígitos). Máscara aplicada automaticamente.",
                 )
                 email = st.text_input("E-mail")
                 endereco = st.text_input("Endereço")
@@ -78,7 +82,9 @@ def _tab_clientes(usuario_id: int) -> None:
             if not todos_clientes:
                 st.caption("Cadastre um cliente primeiro.")
             else:
-                opcoes = {f"#{c['id']} - {c['nome']}": c for c in todos_clientes}
+                opcoes = {
+                    f"{c['nome']} ({c['cpf_cnpj'] or c['telefone']})": c for c in todos_clientes
+                }
                 sel = st.selectbox("Selecione o cliente", list(opcoes.keys()), key="sel_edit_cli")
                 atual = opcoes[sel]
                 with st.form(f"form_edit_cliente_{atual['id']}", border=False):
@@ -123,18 +129,20 @@ def _tab_motos(usuario_id: int) -> None:
     clientes_ativos = cadastro_repo.list_clientes(somente_ativos=True)
 
     with st.container(border=True):
-        c_busca, c_ativos = st.columns([3.5, 1.2], vertical_alignment="bottom")
+        c_busca, c_ordem, c_ativos = st.columns([3.0, 1.1, 1.2], vertical_alignment="bottom")
         busca = c_busca.text_input("Buscar moto (placa, marca, modelo ou cliente)", key="moto_busca")
+        ordem = c_ordem.selectbox("Ordem (Modelo)", ["A → Z", "Z → A"], key="moto_ordem")
         filtro_ativos = c_ativos.selectbox("Exibição", ["Somente ativas", "Todas"], key="moto_ativos")
         somente_ativos = filtro_ativos == "Somente ativas"
 
     motos = cadastro_repo.list_motos(somente_ativos=somente_ativos, busca=busca)
     if motos:
         df = pd.DataFrame(motos)[
-            ["id", "placa", "marca", "modelo", "ano", "cilindrada", "km_atual", "cliente_nome", "ativo"]
+            ["placa", "marca", "modelo", "ano", "cilindrada", "km_atual", "cliente_nome", "ativo"]
         ].copy()
         df["ativo"] = df["ativo"].apply(fmt_bool)
-        df.columns = ["ID", "Placa", "Marca", "Modelo", "Ano", "CC", "KM Atual", "Cliente", "Ativa"]
+        df.columns = ["Placa", "Marca", "Modelo", "Ano", "CC", "KM Atual", "Cliente", "Ativa"]
+        df = aplicar_ordenacao_nome(df, "Modelo", ordem)
         render_paginated_dataframe(df, key_prefix="cad_motos")
     else:
         st.info("Nenhuma motocicleta cadastrada.")
@@ -145,11 +153,11 @@ def _tab_motos(usuario_id: int) -> None:
             if not clientes_ativos:
                 st.warning("Cadastre ao menos um cliente antes de cadastrar uma moto.")
             else:
-                cli_map = {f"#{c['id']} - {c['nome']}": c["id"] for c in clientes_ativos}
+                cli_map = {c["nome"]: c["id"] for c in clientes_ativos}
                 with st.form("form_nova_moto", clear_on_submit=True, border=False):
                     cli_label = st.selectbox("Cliente proprietário *", list(cli_map.keys()))
                     c0, c_cor = st.columns(2)
-                    placa = c0.text_input("Placa * (ex.: ABC1D23)")
+                    placa = c0.text_input("Placa *", max_chars=7, placeholder="ABC1D23")
                     cor = c_cor.text_input("Cor")
                     c1, c2 = st.columns(2)
                     marca = c1.text_input("Marca * (ex.: Honda, Yamaha)")
@@ -184,13 +192,13 @@ def _tab_motos(usuario_id: int) -> None:
                 st.caption("Nenhuma moto para editar.")
             else:
                 moto_map = {
-                    f"#{m['id']} - {m['placa']} ({m['marca']} {m['modelo']})": m
+                    f"{m['placa']} — {m['marca']} {m['modelo']} ({m['cliente_nome']})": m
                     for m in todas_motos
                 }
                 sel = st.selectbox("Selecione a moto", list(moto_map.keys()), key="sel_edit_moto")
                 atual = moto_map[sel]
                 cli_ids = [c["id"] for c in todos_clientes]
-                cli_labels = [f"#{c['id']} - {c['nome']}" for c in todos_clientes]
+                cli_labels = [c["nome"] for c in todos_clientes]
                 idx_cli = cli_ids.index(atual["cliente_id"]) if atual["cliente_id"] in cli_ids else 0
 
                 with st.form(f"form_edit_moto_{atual['id']}", border=False):
@@ -201,7 +209,7 @@ def _tab_motos(usuario_id: int) -> None:
                         format_func=lambda i: cli_labels[i],
                     )
                     c0, c_cor = st.columns(2)
-                    placa = c0.text_input("Placa *", value=atual["placa"])
+                    placa = c0.text_input("Placa *", value=atual["placa"], max_chars=7, placeholder="ABC1D23")
                     cor = c_cor.text_input("Cor", value=atual["cor"] or "")
                     c1, c2 = st.columns(2)
                     marca = c1.text_input("Marca *", value=atual["marca"])
@@ -236,19 +244,21 @@ def _tab_motos(usuario_id: int) -> None:
 
 def _tab_fornecedores(usuario_id: int) -> None:
     with st.container(border=True):
-        c_busca, c_ativos = st.columns([3.5, 1.2], vertical_alignment="bottom")
+        c_busca, c_ordem, c_ativos = st.columns([3.0, 1.1, 1.2], vertical_alignment="bottom")
         busca = c_busca.text_input("Buscar fornecedor (razão social, fantasia ou CNPJ)", key="forn_busca")
+        ordem = c_ordem.selectbox("Ordem (Razão)", ["A → Z", "Z → A"], key="forn_ordem")
         filtro_ativos = c_ativos.selectbox("Exibição", ["Somente ativos", "Todos"], key="forn_ativos")
         somente_ativos = filtro_ativos == "Somente ativos"
 
     fornecedores = cadastro_repo.list_fornecedores(somente_ativos=somente_ativos, busca=busca)
     if fornecedores:
         df = pd.DataFrame(fornecedores)[
-            ["id", "razao_social", "nome_fantasia", "cnpj", "telefone", "email", "ativo"]
+            ["razao_social", "nome_fantasia", "cnpj", "telefone", "email", "ativo"]
         ].copy()
         df["ativo"] = df["ativo"].apply(fmt_bool)
         df = df.fillna("-")
-        df.columns = ["ID", "Razão Social", "Nome Fantasia", "CNPJ", "Telefone", "E-mail", "Ativo"]
+        df.columns = ["Razão Social", "Nome Fantasia", "CNPJ", "Telefone", "E-mail", "Ativo"]
+        df = aplicar_ordenacao_nome(df, "Razão Social", ordem)
         render_paginated_dataframe(df, key_prefix="cad_fornecedores")
     else:
         st.info("Nenhum fornecedor cadastrado.")
@@ -264,14 +274,14 @@ def _tab_fornecedores(usuario_id: int) -> None:
                     "CNPJ",
                     max_chars=18,
                     placeholder="00.000.000/0001-00",
-                    help="Informe um CNPJ válido com 14 dígitos.",
+                    help="Somente números (14 dígitos). Máscara aplicada automaticamente.",
                 )
                 c3, c4 = st.columns(2)
                 telefone = c3.text_input(
                     "Telefone",
                     max_chars=15,
                     placeholder="(87) 3761-1020",
-                    help="Informe DDD + número com 10 ou 11 dígitos.",
+                    help="Somente números (DDD + 8 ou 9 dígitos). Máscara aplicada automaticamente.",
                 )
                 email = c4.text_input("E-mail")
                 endereco = st.text_input("Endereço")
@@ -297,7 +307,7 @@ def _tab_fornecedores(usuario_id: int) -> None:
             if not todos:
                 st.caption("Nenhum fornecedor para editar.")
             else:
-                opcoes = {f"#{f['id']} - {f['razao_social']}": f for f in todos}
+                opcoes = {f["razao_social"]: f for f in todos}
                 sel = st.selectbox("Selecione o fornecedor", list(opcoes.keys()), key="sel_edit_forn")
                 atual = opcoes[sel]
                 with st.form(f"form_edit_fornecedor_{atual['id']}", border=False):
@@ -347,8 +357,9 @@ def _tab_pecas(usuario_id: int) -> None:
     categorias = cadastro_repo.list_categorias_item(tipo="PECA")
 
     with st.container(border=True):
-        c_busca, c_ativos = st.columns([3.5, 1.2], vertical_alignment="bottom")
+        c_busca, c_ordem, c_ativos = st.columns([3.0, 1.1, 1.2], vertical_alignment="bottom")
         busca = c_busca.text_input("Buscar peça (SKU, nome, marca ou localização)", key="peca_busca")
+        ordem = c_ordem.selectbox("Ordem (Peça)", ["A → Z", "Z → A"], key="peca_ordem")
         filtro_ativos = c_ativos.selectbox("Exibição", ["Somente ativas", "Todas"], key="peca_ativos")
         somente_ativos = filtro_ativos == "Somente ativas"
 
@@ -384,6 +395,7 @@ def _tab_pecas(usuario_id: int) -> None:
             "Mínimo",
             "Ativa",
         ]
+        df = aplicar_ordenacao_nome(df, "Peça", ordem)
         render_paginated_dataframe(df, key_prefix="cad_pecas")
     else:
         st.info("Nenhuma peça cadastrada.")
@@ -487,15 +499,21 @@ def _tab_pecas(usuario_id: int) -> None:
 
 def _tab_servicos(usuario_id: int) -> None:
     categorias = cadastro_repo.list_categorias_item(tipo="SERVICO")
-    servicos = cadastro_repo.list_servicos(somente_ativos=False)
+    with st.container(border=True):
+        c_busca, c_ordem = st.columns([3.5, 1.2], vertical_alignment="bottom")
+        busca = c_busca.text_input("Buscar serviço", key="serv_busca")
+        ordem = c_ordem.selectbox("Ordem (Serviço)", ["A → Z", "Z → A"], key="serv_ordem")
+
+    servicos = cadastro_repo.list_servicos(somente_ativos=False, busca=busca)
 
     if servicos:
         df = pd.DataFrame(servicos)[
-            ["id", "nome", "categoria_nome", "preco_padrao", "tempo_estimado_min", "ativo"]
+            ["nome", "categoria_nome", "preco_padrao", "tempo_estimado_min", "ativo"]
         ].copy()
         df["preco_padrao"] = df["preco_padrao"].apply(fmt_moeda)
         df["ativo"] = df["ativo"].apply(fmt_bool)
-        df.columns = ["ID", "Serviço", "Categoria", "Preço Padrão", "Tempo Est. (min)", "Ativo"]
+        df.columns = ["Serviço", "Categoria", "Preço Padrão", "Tempo Est. (min)", "Ativo"]
+        df = aplicar_ordenacao_nome(df, "Serviço", ordem)
         render_paginated_dataframe(df, key_prefix="cad_servicos")
     else:
         st.info("Nenhum serviço cadastrado.")
@@ -528,10 +546,11 @@ def _tab_servicos(usuario_id: int) -> None:
 
     with col_edit:
         with st.expander("Editar ou Inativar Serviço"):
-            if not servicos:
+            todos_servicos = cadastro_repo.list_servicos(somente_ativos=False)
+            if not todos_servicos:
                 st.caption("Nenhum serviço para editar.")
             else:
-                opcoes = {f"#{s['id']} - {s['nome']}": s for s in servicos}
+                opcoes = {s["nome"]: s for s in todos_servicos}
                 sel = st.selectbox("Selecione o serviço", list(opcoes.keys()), key="sel_edit_serv")
                 atual = opcoes[sel]
                 cat_ids = [c["id"] for c in categorias]
@@ -573,15 +592,21 @@ def _tab_servicos(usuario_id: int) -> None:
 
 
 def _tab_mecanicos(usuario_id: int) -> None:
+    with st.container(border=True):
+        h1, h2 = st.columns([3.5, 1.2], vertical_alignment="bottom")
+        h1.markdown("#### Equipe de Mecânicos")
+        ordem = h2.selectbox("Ordem (Nome)", ["A → Z", "Z → A"], key="mec_ordem")
+
     mecanicos = cadastro_repo.list_mecanicos(somente_ativos=False)
     if mecanicos:
         df = pd.DataFrame(mecanicos)[
-            ["id", "nome", "telefone", "especialidade", "comissao_pct", "ativo"]
+            ["nome", "telefone", "especialidade", "comissao_pct", "ativo"]
         ].copy()
         df["comissao_pct"] = df["comissao_pct"].apply(lambda x: f"{float(x):.1f}%")
         df["ativo"] = df["ativo"].apply(fmt_bool)
         df = df.fillna("-")
-        df.columns = ["ID", "Nome", "Telefone", "Especialidade", "Comissão", "Ativo"]
+        df.columns = ["Nome", "Telefone", "Especialidade", "Comissão", "Ativo"]
+        df = aplicar_ordenacao_nome(df, "Nome", ordem)
         render_paginated_dataframe(df, key_prefix="cad_mecanicos")
     else:
         st.info("Nenhum mecânico cadastrado.")
@@ -596,7 +621,7 @@ def _tab_mecanicos(usuario_id: int) -> None:
                     "Telefone",
                     max_chars=15,
                     placeholder="(87) 99999-8888",
-                    help="Informe DDD + número com 10 ou 11 dígitos.",
+                    help="Somente números (DDD + 8 ou 9 dígitos). Máscara aplicada automaticamente.",
                 )
                 comissao = c2.number_input("Comissão (%)", min_value=0.0, max_value=100.0, value=10.0, step=1.0)
                 especialidade = st.text_input("Especialidade (ex.: Motor, Elétrica, Geral)")
@@ -619,7 +644,7 @@ def _tab_mecanicos(usuario_id: int) -> None:
             if not mecanicos:
                 st.caption("Nenhum mecânico para editar.")
             else:
-                opcoes = {f"#{m['id']} - {m['nome']}": m for m in mecanicos}
+                opcoes = {m["nome"]: m for m in mecanicos}
                 sel = st.selectbox("Selecione o mecânico", list(opcoes.keys()), key="sel_edit_mec")
                 atual = opcoes[sel]
                 with st.form(f"form_edit_mecanico_{atual['id']}", border=False):
@@ -661,10 +686,10 @@ def _tab_auxiliares(usuario_id: int) -> None:
             st.markdown("#### Contas Financeiras")
             contas = cadastro_repo.list_contas_financeiras(somente_ativos=False)
             if contas:
-                df_c = pd.DataFrame(contas)[["id", "nome", "tipo", "saldo_inicial", "ativo"]].copy()
+                df_c = pd.DataFrame(contas)[["nome", "tipo", "saldo_inicial", "ativo"]].copy()
                 df_c["saldo_inicial"] = df_c["saldo_inicial"].apply(fmt_moeda)
                 df_c["ativo"] = df_c["ativo"].apply(fmt_bool)
-                df_c.columns = ["ID", "Conta", "Tipo", "Saldo Inicial", "Ativa"]
+                df_c.columns = ["Conta", "Tipo", "Saldo Inicial", "Ativa"]
                 render_paginated_dataframe(df_c, key_prefix="cad_contas_fin")
             with st.form("form_nova_conta_fin", clear_on_submit=True, border=False):
                 nome = st.text_input("Nova Conta Financeira *")
@@ -684,12 +709,12 @@ def _tab_auxiliares(usuario_id: int) -> None:
             st.markdown("#### Categorias Financeiras")
             cats_fin = cadastro_repo.list_categorias_financeiras(somente_ativos=False)
             if cats_fin:
-                df_cf = pd.DataFrame(cats_fin)[["id", "nome", "tipo", "ativo"]].copy()
+                df_cf = pd.DataFrame(cats_fin)[["nome", "tipo", "ativo"]].copy()
                 df_cf["ativo"] = df_cf["ativo"].apply(fmt_bool)
-                df_cf.columns = ["ID", "Categoria", "Tipo", "Ativa"]
+                df_cf.columns = ["Categoria", "Tipo", "Ativa"]
                 render_paginated_dataframe(df_cf, key_prefix="cad_cats_fin")
             with st.form("form_nova_cat_fin", clear_on_submit=True, border=False):
-                b1, b2 = st.columns([2, 1])
+                b1, b2 = st.columns([2, 1], vertical_alignment="bottom")
                 nome = b1.text_input("Nova Categoria Financeira *")
                 tipo = b2.selectbox("Tipo", ["RECEITA", "DESPESA"])
                 if st.form_submit_button("Adicionar Categoria", icon=":material/add:"):
@@ -705,9 +730,9 @@ def _tab_auxiliares(usuario_id: int) -> None:
         st.markdown("#### Categorias de Peças e Serviços")
         cats_item = cadastro_repo.list_categorias_item(somente_ativos=False)
         if cats_item:
-            df_ci = pd.DataFrame(cats_item)[["id", "nome", "tipo", "ativo"]].copy()
+            df_ci = pd.DataFrame(cats_item)[["nome", "tipo", "ativo"]].copy()
             df_ci["ativo"] = df_ci["ativo"].apply(fmt_bool)
-            df_ci.columns = ["ID", "Categoria", "Aplicação", "Ativa"]
+            df_ci.columns = ["Categoria", "Aplicação", "Ativa"]
             render_paginated_dataframe(df_ci, key_prefix="cad_cats_item")
         with st.form("form_nova_cat_item", clear_on_submit=True, border=False):
             ci1, ci2, ci3 = st.columns([3, 1.5, 1.2], vertical_alignment="bottom")
@@ -728,6 +753,7 @@ def render() -> None:
         "Cadastros Base",
         "Manutenção centralizada das entidades que alimentam operações, estoque, financeiro e análises gerenciais.",
     )
+    inject_input_masks()
 
     tabs = st.tabs(
         [

@@ -51,6 +51,13 @@ CUSTOM_CSS = f"""
         max-width: 1380px;
     }}
 
+    /* Oculta botões de copiar link (âncoras) ao lado de títulos/subtítulos */
+    [data-testid="stHeaderActionElements"],
+    .stHeadingWithActionElements a,
+    a.header-anchor {{
+        display: none !important;
+    }}
+
     /* Tipografia mais nítida */
     h1 {{
         font-size: 1.75rem !important;

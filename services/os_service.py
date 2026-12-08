@@ -547,13 +547,18 @@ def gerar_comprovante_os_texto(os_id: int) -> str:
     servs = os_repo.list_os_servicos(os_id)
     pecas = os_repo.list_os_pecas(os_id)
 
+    abertura_br = (
+        o["data_abertura"].strftime("%d/%m/%Y %H:%M")
+        if hasattr(o["data_abertura"], "strftime")
+        else str(o["data_abertura"])
+    )
     linhas = [
         "========================================================",
         "               OFICINA JM - MOTOS & PEÇAS               ",
         "                   ORDEM DE SERVIÇO                     ",
         "========================================================",
         f"OS:        {o['numero_os']}  | Status: {o['status']}" + (" [GARANTIA]" if o["eh_garantia"] else ""),
-        f"Abertura:  {o['data_abertura']}",
+        f"Abertura:  {abertura_br}",
         f"Cliente:   {o['cliente_nome']} | Tel: {o['cliente_telefone']}",
         f"Moto:      {o['marca']} {o['modelo']} ({o['ano'] or '-'}) | Placa: {o['placa']} | KM: {o['km_entrada']}",
         f"Mecânico:  {o['mecanico_nome'] or 'Não atribuído'}",

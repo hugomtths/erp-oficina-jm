@@ -151,13 +151,17 @@ def insert_audit_log(
 
 def list_audit_logs(
     modulo: str | None = None,
-    limit: int = 200,
+    limit: int | None = None,
     conn: Connection | None = None,
 ) -> list[dict[str, Any]]:
     where_clause = "WHERE a.modulo = :modulo" if modulo and modulo != "TODOS" else ""
-    params: dict[str, Any] = {"limit": limit}
+    params: dict[str, Any] = {}
     if modulo and modulo != "TODOS":
         params["modulo"] = modulo
+    limit_clause = ""
+    if limit is not None:
+        limit_clause = "LIMIT :limit"
+        params["limit"] = limit
     return fetch_all(
         f"""
         SELECT a.id, a.created_at, u.nome AS usuario_nome, u.email_google,
@@ -165,8 +169,8 @@ def list_audit_logs(
         FROM audit_logs a
         LEFT JOIN usuarios u ON u.id = a.usuario_id
         {where_clause}
-        ORDER BY a.created_at DESC
-        LIMIT :limit;
+        ORDER BY a.created_at DESC, a.id DESC
+        {limit_clause};
         """,
         params,
         conn=conn,

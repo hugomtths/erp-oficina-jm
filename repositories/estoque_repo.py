@@ -134,11 +134,11 @@ def list_movimentacoes(
     tipo: str = "TODOS",
     data_inicio: date | None = None,
     data_fim: date | None = None,
-    limit: int = 300,
+    limit: int | None = None,
     conn: Connection | None = None,
 ) -> list[dict[str, Any]]:
     conds = []
-    params: dict[str, Any] = {"limit": limit}
+    params: dict[str, Any] = {}
     if peca_id is not None:
         conds.append("m.peca_id = :peca_id")
         params["peca_id"] = peca_id
@@ -153,6 +153,10 @@ def list_movimentacoes(
         params["data_fim"] = data_fim
 
     where = f"WHERE {' AND '.join(conds)}" if conds else ""
+    limit_clause = ""
+    if limit is not None:
+        limit_clause = "LIMIT :limit"
+        params["limit"] = limit
     return fetch_all(
         f"""
         SELECT
@@ -176,7 +180,7 @@ def list_movimentacoes(
         JOIN usuarios u ON u.id = m.usuario_id
         {where}
         ORDER BY m.data_movimento DESC, m.id DESC
-        LIMIT :limit;
+        {limit_clause};
         """,
         params,
         conn=conn,
@@ -224,9 +228,14 @@ def create_inventario_item(data: dict[str, Any], conn: Connection) -> dict[str, 
     return row
 
 
-def list_inventarios(limit: int = 50, conn: Connection | None = None) -> list[dict[str, Any]]:
+def list_inventarios(limit: int | None = None, conn: Connection | None = None) -> list[dict[str, Any]]:
+    params: dict[str, Any] = {}
+    limit_clause = ""
+    if limit is not None:
+        limit_clause = "LIMIT :limit"
+        params["limit"] = limit
     return fetch_all(
-        """
+        f"""
         SELECT
             i.id,
             i.data_inventario,
@@ -240,8 +249,8 @@ def list_inventarios(limit: int = 50, conn: Connection | None = None) -> list[di
         LEFT JOIN inventario_itens ii ON ii.inventario_id = i.id
         GROUP BY i.id, u.nome
         ORDER BY i.data_inventario DESC, i.id DESC
-        LIMIT :limit;
+        {limit_clause};
         """,
-        {"limit": limit},
+        params,
         conn=conn,
     )
