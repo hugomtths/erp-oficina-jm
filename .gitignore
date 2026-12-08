@@ -1,0 +1,24 @@
+# Ambientes virtuais Python
+.venv/
+venv/
+env/
+
+# Segredos e variáveis de ambiente (NUNCA versionar)
+.streamlit/secrets.toml
+.env
+.env.*
+
+# Cache Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Arquivos de sistema / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
