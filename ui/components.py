@@ -222,6 +222,26 @@ def aplicar_ordenacao_nome(df: pd.DataFrame, col_nome: str, ordem: str) -> pd.Da
 
 _INPUT_MASKS_JS = """
 export default function(component) {
+    const FIXED_TITLE = 'Oficina JM | ERP & BI';
+    function enforceTitle() {
+        if (document.title !== FIXED_TITLE) {
+            document.title = FIXED_TITLE;
+        }
+    }
+    enforceTitle();
+    if (!window.__jmTitleObserver) {
+        const titleEl = document.querySelector('title');
+        if (titleEl) {
+            const tObs = new MutationObserver(enforceTitle);
+            tObs.observe(titleEl, { childList: true, subtree: true, characterData: true });
+            window.__jmTitleObserver = tObs;
+        }
+        const hObs = new MutationObserver(enforceTitle);
+        if (document.head) {
+            hObs.observe(document.head, { childList: true, subtree: true });
+        }
+    }
+
     function formatPhone(raw) {
         const d = raw.replace(/\\D/g, '').slice(0, 11);
         if (d.length === 0) return '';

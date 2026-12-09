@@ -36,15 +36,25 @@ st.set_page_config(
 )
 
 
+_TWO_WHEELER_SVG = (
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='30' height='30' fill='#FFFFFF' aria-hidden='true'>"
+    "<path d='M20 11c-.18 0-.36.03-.53.05L17.41 9H20V6l-3.72 1.86L13.41 5H9v2h3.59l2 2H11l-4 2-2-2H0v2h4"
+    "c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4l2 2h3l3.49-6.1 1.01 1.01c-.91.73-1.5 1.84-1.5 3.09 0 2.21 "
+    "1.79 4 4 4s4-1.79 4-4-1.79-4-4-4zM4 17c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm16 0c-1.1 0-2-.9-2-2"
+    "s.9-2 2-2 2 .9 2 2-.9 2-2 2z'/>"
+    "</svg>"
+)
+
+
 def render_login_screen() -> None:
     """Tela pública de acesso centralizada com fundo geométrico azul e botão oficial Google."""
     inject_login_styles()
 
     with st.container(border=True, key="login_card"):
         st.markdown(
-            """
+            f"""
             <div class="jm-login-head">
-                <div class="jm-login-emblem">JM</div>
+                <div class="jm-login-emblem">{_TWO_WHEELER_SVG}</div>
                 <div class="jm-login-title">Oficina JM</div>
                 <div class="jm-login-subtitle">Sistema Integrado de Gestão · Motos & Peças</div>
             </div>
@@ -188,13 +198,14 @@ def _build_navigation(perfil: str) -> dict[str, list[st.Page]]:
 
 
 def main() -> None:
+    inject_input_masks()
+
     if not is_logged_in():
         st.session_state.pop("erp_user", None)
         render_login_screen()
         return
 
     inject_styles()
-    inject_input_masks()
     user = _sync_session_user()
 
     with st.sidebar:
