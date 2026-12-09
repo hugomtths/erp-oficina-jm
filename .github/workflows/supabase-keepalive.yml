@@ -1,0 +1,39 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Executa automaticamente a cada 2 dias às 11:00 UTC (08:00 BRT),
+    # mantendo o projeto ativo bem abaixo da janela de pausa por inatividade do Supabase.
+    - cron: "0 11 */2 * *"
+  # Permite disparar manualmente pela aba Actions do GitHub para validação imediata.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping-supabase:
+    name: Manter banco Supabase ativo
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar driver PostgreSQL (psycopg)
+        run: python -m pip install --upgrade pip && pip install "psycopg[binary]>=3.2.4"
+
+      - name: Executar rotina de atividade no Supabase
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python database/keep_alive.py
